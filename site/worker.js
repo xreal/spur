@@ -12,7 +12,9 @@ export default {
         const url = new URL(request.url);
 
         if (url.hostname === env.INSTALLER_HOST) return Response.redirect(env.INSTALLER_URL, 302);
-        if (url.hostname !== env.HOST) return Response.redirect(`https://${env.HOST}${url.pathname}${url.search}`, 301);
+        if (url.hostname !== env.HOST || url.protocol !== 'https:') {
+            return Response.redirect(`https://${env.HOST}${url.pathname}${url.search}`, 301);
+        }
 
         const component = components[url.pathname];
         if (!component) return env.ASSETS.fetch(request);
