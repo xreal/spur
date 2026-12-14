@@ -11,10 +11,15 @@ RUNTIME=(app ingest worker scheduler)
 # Output -------------------------------------------------------------------
 
 if [[ -t 1 ]]; then
-	BOLD=$'\e[1m' DIM=$'\e[2m' RED=$'\e[31m' GREEN=$'\e[32m' YELLOW=$'\e[33m' RESET=$'\e[0m'
+	BOLD=$'\e[1m' DIM=$'\e[2m' RED=$'\e[31m' GREEN=$'\e[32m' YELLOW=$'\e[33m' PURPLE=$'\e[35m' RESET=$'\e[0m'
+	trap 'printf "\e[?25h"' EXIT
 else
-	BOLD='' DIM='' RED='' GREEN='' YELLOW='' RESET=''
+	BOLD='' DIM='' RED='' GREEN='' YELLOW='' PURPLE='' RESET=''
 fi
+
+# Ctrl+C ends the step running in the background too: bash starts background
+# jobs ignoring SIGINT, so they would carry on without us.
+trap 'printf "\n"; trap "" TERM; kill 0; exit 130' INT
 
 say() { printf '  %s\n' "$*"; }
 ok() { printf '  %s✓%s %s\n' "$GREEN" "$RESET" "$*"; }
@@ -24,6 +29,37 @@ die() {
 	bad "$*" >&2
 	exit 1
 }
+# spin runs a slow step with a spinner and the time it takes, then clears the
+# line for the step's own result. The step's output is kept aside and shown
+# only when it fails. Called as a condition, bash runs the step without set -e,
+# so a step of several commands chains them with && or returns on failure.
+spin() {
+	local label=$1 log pid status=0 started=$SECONDS frame=0
+	local -a frames=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
+	shift
+	log=$(mktemp)
+	"$@" >"$log" 2>&1 &
+	pid=$!
+	if [[ -t 1 ]]; then
+		printf '\e[?25l'
+		while kill -0 "$pid" 2>/dev/null; do
+			printf '\r  %s%s%s %s  %s%s%s' "$PURPLE" "${frames[frame++ % 10]}" "$RESET" "$label" "$DIM" "$(elapsed $((SECONDS - started)))" "$RESET"
+			sleep 0.1
+		done
+		printf '\r\e[K\e[?25h'
+	else
+		say "$label …"
+	fi
+	wait "$pid" || status=$?
+	((status == 0)) || tail -n 8 "$log" | sed "s/^/    $DIM/; s/\$/$RESET/"
+	rm -f "$log"
+	return "$status"
+}
+
+elapsed() {
+	if (($1 < 60)); then printf '%ds' "$1"; else printf '%dm %02ds' $(($1 / 60)) $(($1 % 60)); fi
+}
+
 row() { printf '  %-16s %s\n' "$1" "$2"; }
 dot() {
 	case $2 in
@@ -65,7 +101,7 @@ fetch() {
 
 require_install() {
 	[[ -f $SPUR_DIR/.env && -f $SPUR_DIR/compose.yaml ]] ||
-		die "No Spur installation in $SPUR_DIR. Install it with: curl -fsSL https://get.spur.ws | sudo bash"
+		die "No Spur installation in $SPUR_DIR. Install it with: sudo bash -c \"\$(curl -fsSL https://get.spur.ws)\""
 	docker info >/dev/null 2>&1 || die "Docker is not running, or this user may not use it. Try: sudo spur $COMMAND"
 }
 
@@ -254,11 +290,12 @@ cmd_update() {
 	echo
 
 	free_space_for_update
-	fetch "$target" || die "Couldn't download $(image "$target")."
+	spin "Downloading Spur $target" fetch "$target" || die "Couldn't download $(image "$target")."
 	ok "Downloaded Spur $target"
 
 	local backup
-	backup=$(make_backup)
+	backup=$(backup_name)
+	spin "Backing up" make_backup "$backup" || die "Couldn't back up, so Spur stays at $current."
 	ok "Backed up to backups/$backup"
 	printf '%s\n' "$backup" >"$SPUR_DIR/backups/.before-update"
 
@@ -267,12 +304,9 @@ cmd_update() {
 	env_set SPUR_VERSION "$target"
 	ok "Installed the files of Spur $target"
 
-	compose stop "${RUNTIME[@]}" >/dev/null 2>&1
-	if ! compose up -d --remove-orphans >/dev/null 2>&1; then
-		update_failed "$backup" "Migrating the databases failed."
-	fi
+	spin "Migrating the databases" migrate || update_failed "$backup" "Migrating the databases failed."
 	ok "Databases migrated"
-	wait_healthy app ingest || update_failed "$backup" "Spur $target didn't become healthy."
+	spin "Starting Spur $target" wait_healthy app ingest || update_failed "$backup" "Spur $target didn't become healthy."
 	ok "All services healthy"
 	docker image prune -f --filter "label=org.opencontainers.image.title=Spur" >/dev/null 2>&1 || true
 
@@ -286,6 +320,10 @@ free_space_for_update() {
 	free=$(df -Pk "$SPUR_DIR" | awk 'NR==2 {print $4}')
 	((free > 2 * 1024 * 1024)) || die "Less than 2 GB free on $SPUR_DIR. Free some space (spur backup --prune) and try again."
 }
+
+# migrate stops what runs the old version; starting the new one runs its
+# migrations before anything else.
+migrate() { compose stop "${RUNTIME[@]}" && compose up -d --remove-orphans; }
 
 update_failed() {
 	bad "$2"
@@ -306,37 +344,35 @@ cmd_backup() {
 	fi
 	echo
 	local name
-	name=$(make_backup)
+	name=$(backup_name)
+	spin "Backing up" make_backup "$name" || die "Nothing was backed up."
 	ok "Backed up to $SPUR_DIR/backups/$name"
 	say "${DIM}It holds the secrets in .env too: keep copies somewhere only you can read.${RESET}"
 	echo
 }
 
+backup_name() { date -u +%Y%m%d-%H%M%S; }
+
 # make_backup writes backups/<name>/ with the settings, a consistent copy of
-# the app database and a ClickHouse backup, and prints <name>.
+# the app database and a ClickHouse backup.
 make_backup() {
-	local name dir
-	name=$(date -u +%Y%m%d-%H%M%S)
-	dir=$SPUR_DIR/backups/$name
-	mkdir -p "$dir" "$SPUR_DIR/backups/app" "$SPUR_DIR/backups/clickhouse"
+	local name=$1 dir=$SPUR_DIR/backups/$1 said
+	mkdir -p "$dir" "$SPUR_DIR/backups/app" "$SPUR_DIR/backups/clickhouse" || return
 	chown 10001:10001 "$SPUR_DIR/backups/app" 2>/dev/null || true
 	chown 101:101 "$SPUR_DIR/backups/clickhouse" 2>/dev/null || true
-	chmod 700 "$dir"
-	install -m 600 "$SPUR_DIR/.env" "$dir/env"
+	chmod 700 "$dir" && install -m 600 "$SPUR_DIR/.env" "$dir/env" || return
 
-	local said
 	said=$(compose run --rm --no-deps -T app spur db:snapshot "/app/storage/backups/$name.sqlite" 2>&1) ||
 		die "Couldn't copy the app database: $said"
-	mv "$SPUR_DIR/backups/app/$name.sqlite" "$dir/app.sqlite"
+	mv "$SPUR_DIR/backups/app/$name.sqlite" "$dir/app.sqlite" || return
 
 	compose up -d clickhouse >/dev/null 2>&1
 	wait_healthy clickhouse || die "ClickHouse isn't running, so there is no backup of the analytics."
 	clickhouse_query "BACKUP DATABASE spur TO File('/backups/$name.zip')" >/dev/null ||
 		die "ClickHouse couldn't write its backup."
-	mv "$SPUR_DIR/backups/clickhouse/$name.zip" "$dir/clickhouse.zip"
+	mv "$SPUR_DIR/backups/clickhouse/$name.zip" "$dir/clickhouse.zip" || return
 
 	prune_backups "$(env_get SPUR_BACKUP_KEEP)"
-	printf '%s' "$name"
 }
 
 prune_backups() {
@@ -374,7 +410,7 @@ cmd_restore() {
 	install -m 600 "$dir/env" "$SPUR_DIR/.env"
 	local version
 	version=$(env_get SPUR_VERSION)
-	fetch "$version" || die "Couldn't download $(image "$version")."
+	spin "Downloading Spur $version" fetch "$version" || die "Couldn't download $(image "$version")."
 	extract "$version"
 	ok "Settings and Spur $version restored"
 
@@ -382,20 +418,24 @@ cmd_restore() {
 	install -m 640 -o 10001 -g 10001 "$dir/app.sqlite" "$SPUR_DIR/data/app/database.sqlite"
 	ok "App database restored"
 
-	compose up -d clickhouse >/dev/null 2>&1
-	wait_healthy clickhouse || die "ClickHouse didn't start."
-	install -m 640 -o 101 -g 101 "$dir/clickhouse.zip" "$SPUR_DIR/backups/clickhouse/$name.zip"
-	clickhouse_query "DROP DATABASE IF EXISTS spur SYNC"
-	clickhouse_query "RESTORE DATABASE spur FROM File('/backups/$name.zip')" >/dev/null ||
-		die "ClickHouse couldn't restore its backup."
-	rm -f "$SPUR_DIR/backups/clickhouse/$name.zip"
+	spin "Restoring the analytics" restore_analytics "$dir" "$name" || die "ClickHouse couldn't restore its backup."
 	ok "Analytics restored"
 
-	compose up -d --remove-orphans >/dev/null 2>&1 || die "Spur didn't start. Its logs: spur logs"
-	wait_healthy app ingest || die "Spur didn't become healthy. Its logs: spur logs"
+	spin "Starting Spur" start_all || die "Spur didn't become healthy. Its logs: spur logs"
 	ok "All services healthy"
 	echo
 }
+
+restore_analytics() {
+	local dir=$1 name=$2 zip=$SPUR_DIR/backups/clickhouse/$2.zip
+	compose up -d clickhouse && wait_healthy clickhouse || die "ClickHouse didn't start."
+	install -m 640 -o 101 -g 101 "$dir/clickhouse.zip" "$zip" || return
+	clickhouse_query "DROP DATABASE IF EXISTS spur SYNC" &&
+		clickhouse_query "RESTORE DATABASE spur FROM File('/backups/$name.zip')" || return
+	rm -f "$zip"
+}
+
+start_all() { compose up -d --remove-orphans && wait_healthy app ingest; }
 
 cmd_logs() {
 	require_install
@@ -410,14 +450,14 @@ cmd_restart() {
 		compose up -d --remove-orphans
 		compose restart "${RUNTIME[@]}" caddy
 	fi
-	wait_healthy app ingest || die "Spur didn't become healthy. Its logs: spur logs"
+	spin "Starting Spur" wait_healthy app ingest || die "Spur didn't become healthy. Its logs: spur logs"
 	ok "Spur is running."
 }
 
 cmd_start() {
 	require_install
 	compose up -d --remove-orphans
-	wait_healthy app ingest || die "Spur didn't become healthy. Its logs: spur logs"
+	spin "Starting Spur" wait_healthy app ingest || die "Spur didn't become healthy. Its logs: spur logs"
 	ok "Spur is running."
 }
 

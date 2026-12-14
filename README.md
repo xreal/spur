@@ -40,10 +40,10 @@ Most analytics tools count what the browser reports. Spur counts what your shop 
 
 ## Install
 
-On a fresh Linux server with a domain pointing at it:
+On a fresh Linux server with a [domain pointing at it](#point-a-domain-at-your-server):
 
 ```shell
-curl -fsSL https://get.spur.ws | sudo bash
+sudo bash -c "$(curl -fsSL https://get.spur.ws)"
 ```
 
 The installer checks the server, installs Docker if needed, verifies DNS, generates every secret, sets up both databases, gets an HTTPS certificate and prints a one-time setup code. Open the address it shows, create the first account, add your shop and paste one script tag. The page turns green when the first visit arrives.
@@ -53,12 +53,12 @@ The installer checks the server, installs Docker if needed, verifies DNS, genera
 
 <br>
 
-- A Linux server with Docker support (Ubuntu 22.04/24.04 and Debian 12/13 are tested), x86-64 or ARM64.
+- A Linux server with Docker support (Ubuntu 22.04, 24.04 and 26.04 and Debian 12 and 13 are tested), x86-64 or ARM64.
 - 4 GB of memory for a busy shop (2 GB works), 20 GB of disk or more.
 - A domain or subdomain such as `insights.myshop.com` with an A record pointing at the server. Behind Cloudflare, set it to *DNS only* so the certificate can be issued.
 - Ports 80 and 443 reachable and free.
 
-For provisioning scripts, pass everything up front and the installer never asks:
+Piped into `bash`, the installer can't ask questions, so name the domain. For provisioning scripts, pass everything up front and it never asks:
 
 ```shell
 curl -fsSL https://get.spur.ws | sudo bash -s -- --domain insights.myshop.com --yes
@@ -67,6 +67,27 @@ curl -fsSL https://get.spur.ws | sudo bash -s -- --domain insights.myshop.com --
 `--version`, `--image`, `--dir` and `--skip-dns` change what and where it installs. Running it again is safe. Read it first: [deploy/install.sh](deploy/install.sh).
 
 </details>
+
+### Point a domain at your server
+
+Spur needs its own address, usually a subdomain of your shop such as `insights.myshop.com`. Where your domain's DNS is managed, add one record:
+
+| Type | Name | Value |
+| --- | --- | --- |
+| `A` | `insights` (the part before your domain) | your server's public IPv4 address |
+
+The installer prints exactly these values when the record is missing. Most providers apply it within minutes; some take up to an hour.
+
+| Provider | Where to add it |
+| --- | --- |
+| Cloudflare | *DNS → Records → Add record*. Set the proxy status to **DNS only** (grey cloud), or the certificate can't be issued. [Guide](https://developers.cloudflare.com/dns/manage-dns-records/how-to/create-dns-records/) |
+| IONOS | *Domains →* gear icon at the domain *→ DNS → Add record*. [Guide](https://www.ionos.de/hilfe/domains/ip-adresse-konfigurieren/domain-mit-statischer-ip-adresse-verbinden/) |
+| STRATO | *Domains → Domainverwaltung →* gear icon at the domain *→ DNS → A-Record*. [Guide](https://www.strato.de/faq/domains/wie-kann-ich-bei-strato-meine-dns-eintraege-verwalten/) |
+| Hetzner | *Hetzner Console →* your project *→ DNS →* your zone *→ Add record*. [Guide](https://docs.hetzner.com/networking/dns/getting-started/adding-records/) |
+| GoDaddy | *Domain Portfolio →* your domain *→ DNS → Add New Record*. [Guide](https://www.godaddy.com/help/add-an-a-record-19238) |
+| Namecheap | *Domain List → Manage → Advanced DNS → Add New Record*. [Guide](https://www.namecheap.com/support/knowledgebase/article.aspx/319/2237/how-can-i-set-up-an-a-address-record-for-my-domain/) |
+
+Check it from your own computer with `dig +short insights.myshop.com`: it should answer with the server's address.
 
 <details>
 <summary><b>Looking after it</b></summary>

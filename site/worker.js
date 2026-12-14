@@ -7,6 +7,9 @@ const { shells, version } = site;
 
 const components = { '/': 'Landing', '/demo': 'Workspace' };
 
+// Short addresses the installer prints, so a terminal shows a link worth typing.
+const guides = { '/dns': '#point-a-domain-at-your-server' };
+
 export default {
     fetch(request, env) {
         const url = new URL(request.url);
@@ -15,6 +18,8 @@ export default {
         if (url.hostname !== env.HOST || url.protocol !== 'https:') {
             return Response.redirect(`https://${env.HOST}${url.pathname}${url.search}`, 301);
         }
+
+        if (guides[url.pathname]) return Response.redirect(env.REPOSITORY + guides[url.pathname], 302);
 
         const component = components[url.pathname];
         if (!component) return env.ASSETS.fetch(request);
