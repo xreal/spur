@@ -1,0 +1,15 @@
+/* Customers: who buys, whether they come back, and how long a first purchase takes. */
+
+.customers > .panel {
+    container-type: inline-size;
+}
+.buyer-note {
+    padding-block-end: 14px;
+}
+
+/* Days and visits side by side while both lists keep their figures; stacked below that. */
+.journey-lists {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    gap: 0 24px;
+}

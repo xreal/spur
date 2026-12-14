@@ -1,0 +1,16 @@
+{
+  "name": "spur-tracker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && node scripts/build.mjs",
+    "size": "node scripts/size.mjs",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/node": "26.6.12",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2"
+  }
+}

@@ -1,0 +1,316 @@
+/* Health: whether the shop answers, how fast it feels and whether its data arrives. */
+
+/* Uptime: one row per monitor, its status first, then 90 days at a glance, then the figures. */
+.monitors {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+.monitor {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 14px 16px 16px;
+}
+.monitor + .monitor {
+    border-block-start: 1px solid var(--line);
+}
+.monitor[data-paused='true'] :is(.day-bars, .monitor-facts) {
+    opacity: 0.55;
+}
+.monitor-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.monitor-name {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    margin-inline-end: auto;
+}
+.monitor-name strong {
+    font-weight: 560;
+}
+.monitor-url {
+    color: var(--muted);
+    font-size: 12.5px;
+    overflow: clip;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* A bar per day: colour only for a verdict, the track for a day nobody checked. */
+.day-bars-frame {
+    display: grid;
+    gap: 6px;
+}
+.day-bars {
+    display: flex;
+    gap: 2px;
+    block-size: 28px;
+}
+.day-bars:not(:has(li)) {
+    border-radius: 3px;
+    background: var(--track);
+}
+.day-bars li {
+    flex: 1;
+    min-width: 0;
+    border-radius: 2px;
+    background: var(--tone, var(--track));
+}
+.day-bars-frame figcaption {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--muted);
+    font-size: 11.5px;
+}
+@container (width < 560px) {
+    .day-bars {
+        gap: 1px;
+    }
+    .day-bars li {
+        border-radius: 1px;
+    }
+    .day-bars-frame figcaption span:nth-child(2) {
+        display: none;
+    }
+}
+.monitor-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+    gap: 10px 16px;
+}
+.monitor-facts dt,
+.tracking-facts dt {
+    color: var(--muted);
+    font-size: 12px;
+}
+.monitor-facts dd {
+    font-size: 13.5px;
+    font-weight: 540;
+}
+.uptime .panel-message {
+    flex-wrap: wrap;
+}
+
+/* Incidents: what broke, how long, and the way to what the shop did meanwhile. */
+.incident-list {
+    width: 100%;
+    border-spacing: 0;
+    font-size: 13px;
+}
+.incident-list :is(th, td) {
+    padding: 10px 8px;
+    text-align: start;
+    vertical-align: middle;
+    border-block-end: 1px solid var(--line);
+}
+.incident-list :is(th, td):first-child {
+    padding-inline-start: 16px;
+}
+.incident-list :is(th, td):last-child {
+    padding-inline-end: 10px;
+    text-align: end;
+    width: 1%;
+}
+.incident-list tbody tr:last-child > * {
+    border-block-end: 0;
+}
+.incident-list thead th {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 400;
+}
+.incident-list tbody th {
+    font-weight: 540;
+}
+.incident-cause,
+.incident-detail {
+    display: block;
+}
+.incident-detail {
+    color: var(--muted);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+@container (width < 640px) {
+    .incident-list thead {
+        display: none;
+    }
+    .incident-list tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        padding: 8px 6px 8px 16px;
+        border-block-end: 1px solid var(--line);
+    }
+    .incident-list tbody tr:last-child {
+        border-block-end: 0;
+    }
+    .incident-list :is(th, td) {
+        padding: 2px 0;
+        border: 0;
+    }
+    .incident-list :is(th, td):first-child {
+        padding-inline-start: 0;
+    }
+    .incident-list td:last-child {
+        grid-row: 1 / span 4;
+        grid-column: 2;
+        align-self: center;
+    }
+}
+.health > .panel {
+    container-type: inline-size;
+}
+
+/* Tracking: three plain facts, each with its verdict and one line of why. */
+.tracking-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 14px 24px;
+    padding: 14px 16px 16px;
+}
+.tracking-facts dd {
+    display: grid;
+    gap: 2px;
+    margin-block-start: 3px;
+}
+.tracking-facts dd strong {
+    font-size: 15px;
+    font-weight: 600;
+}
+.tracking-facts small {
+    color: var(--muted);
+    font-size: 12px;
+}
+.inline-action {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+.vitals .panel-head {
+    flex-wrap: wrap;
+    padding-block: 6px;
+}
+
+/* The overview's quiet word on reachability. */
+.reachability {
+    padding-inline: 10px;
+}
+
+/* Monitor dialog: a short form, its errors right under the field they belong to. */
+.monitor-dialog {
+    position: fixed;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    translate: -50% -50%;
+    z-index: 6;
+    inline-size: min(460px, calc(100vw - 24px));
+    max-block-size: calc(100dvh - 24px);
+    overscroll-behavior: contain;
+}
+.monitor-dialog > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 10px 0 18px;
+}
+.monitor-dialog h2 {
+    font-size: 15px;
+}
+.monitor-form {
+    display: grid;
+    gap: 14px;
+    padding: 12px 16px 16px;
+}
+.field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 5px;
+    min-width: 0;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--secondary);
+}
+.field :is(input, select) {
+    min-block-size: var(--target);
+    padding-inline: 10px;
+    border: 1px solid var(--edge);
+    border-radius: 7px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 13.5px;
+    font-weight: 400;
+    box-shadow: var(--drop);
+}
+.field input:disabled {
+    background: var(--track);
+    color: var(--muted);
+}
+.field input::placeholder {
+    color: var(--muted);
+}
+.field :is(input, select):focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
+}
+/* The file picker sits inside the field like any other value, its button centred. */
+.field input[type='file'] {
+    padding: 3px;
+    line-height: calc(var(--target) - 8px);
+}
+.field input::file-selector-button {
+    block-size: calc(var(--target) - 8px);
+    margin-inline-end: 10px;
+    padding-inline: 10px;
+    border: 0;
+    border-radius: 5px;
+    background: var(--track);
+    color: var(--ink);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+}
+.field small {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 400;
+}
+.field[data-invalid] :is(input, select) {
+    border-color: var(--negative);
+}
+.field[data-invalid] small {
+    color: var(--negative);
+}
+.field-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 12px;
+}
+.monitor-form footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding-block-start: 4px;
+}
+.monitor-form footer > [type='submit'] {
+    margin-inline-start: auto;
+}
+.confirm-delete {
+    display: inline-flex;
+    gap: 8px;
+}
+.control.danger {
+    color: var(--negative);
+    border-color: color-mix(in oklch, var(--negative) 40%, var(--edge));
+}
+@media (hover: hover) and (pointer: fine) {
+    .control.danger:hover {
+        background: color-mix(in oklch, var(--negative) 10%, var(--surface));
+        color: var(--negative);
+    }
+}

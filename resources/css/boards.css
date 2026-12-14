@@ -1,0 +1,347 @@
+/* Boards: a 12-column grid of fixed widths. S, M and L take a third, half and all of a wide board, widen as it
+   narrows, and stack on a phone, so no arrangement can produce a cramped panel. */
+.board {
+    container: board / inline-size;
+}
+.board-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 16px;
+}
+.widget {
+    display: flex;
+    flex-direction: column;
+    grid-column: span 12;
+    container-type: inline-size;
+    min-width: 0;
+}
+/* Cards that share a row end on the same line, whichever holds more. */
+.widget > :last-child {
+    flex: 1;
+}
+@container board (width >= 640px) {
+    .widget[data-size='s'] {
+        grid-column: span 6;
+    }
+}
+@container board (width >= 940px) {
+    .widget[data-size='s'] {
+        grid-column: span 4;
+    }
+    .widget[data-size='m'] {
+        grid-column: span 6;
+    }
+}
+
+/* Customizing shows every widget with its controls above it; the figures stay visible but cannot be clicked. */
+.board-toolbar {
+    position: sticky;
+    inset-block-start: calc(var(--bar) + 8px);
+    z-index: 3;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    padding: 10px 12px 10px 16px;
+    border: 1px solid var(--edge);
+    border-radius: var(--radius-panel);
+    background: var(--raised);
+    box-shadow: var(--drop);
+}
+.board-toolbar p {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 13px;
+}
+.board-toolbar p span {
+    color: var(--muted);
+    font-size: 12.5px;
+}
+.board-toolbar .actions {
+    flex-wrap: wrap;
+}
+.customizing {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.customizing .widget {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px;
+    border: 1px dashed var(--edge);
+    border-radius: calc(var(--radius-panel) + 6px);
+    cursor: grab;
+    transition: opacity var(--quick) var(--ease-out);
+}
+.customizing .widget[data-dragging] {
+    opacity: 0.4;
+}
+.customizing .widget[data-hidden] .widget-stub {
+    opacity: 0.6;
+}
+.widget-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+.widget-handle {
+    cursor: grab;
+}
+.widget-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 500;
+}
+.widget-preview {
+    min-width: 0;
+    pointer-events: none;
+}
+.widget-stub {
+    min-height: 108px;
+    display: grid;
+    place-items: center;
+}
+
+/* Boards of the team's own: the list, the editor's name field and errors, and the figures of a query widget. */
+.board-list {
+    display: grid;
+}
+.board-list li + li {
+    border-block-start: 1px solid var(--line);
+}
+.board-list a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 8px 16px;
+}
+.board-list a svg {
+    inline-size: 16px;
+    block-size: 16px;
+    color: var(--muted);
+}
+.board-list strong {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 560;
+}
+.board-list span {
+    color: var(--muted);
+    font-size: 12.5px;
+}
+@media (hover: hover) and (pointer: fine) {
+    .board-list a:hover {
+        background: var(--hover);
+    }
+}
+.new-board {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 14px 16px 16px;
+    border-block-start: 1px solid var(--line);
+}
+.new-board .field {
+    flex: 1 1 220px;
+    max-inline-size: 360px;
+}
+.board-list-note {
+    padding: 12px 16px;
+    border-block-start: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 12.5px;
+}
+.board-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 6px 16px;
+    min-width: 0;
+}
+.board-name .field {
+    flex: 0 1 280px;
+}
+.board-name > span {
+    padding-block-end: 9px;
+    color: var(--muted);
+    font-size: 12.5px;
+}
+.board-error,
+.widget-error {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--negative);
+    font-size: 12.5px;
+}
+.widget-error {
+    padding-inline: 4px;
+}
+.widget-stub .panel-message {
+    justify-content: center;
+    flex-wrap: wrap;
+}
+.kpi {
+    display: grid;
+    gap: 3px;
+    padding: 14px 16px 16px;
+}
+.kpi .stat-value {
+    font-size: 26px;
+}
+.query-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 6px 0 10px;
+    font-size: 13px;
+}
+.query-table :is(th, td) {
+    padding: 6px 16px;
+    text-align: end;
+    font-weight: 400;
+    white-space: nowrap;
+}
+.query-table thead th {
+    color: var(--muted);
+    font-size: 12px;
+}
+.query-table tbody th {
+    width: 100%;
+    max-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: start;
+    color: var(--secondary);
+}
+.query-table tbody tr + tr :is(th, td) {
+    border-block-start: 1px solid var(--line);
+}
+
+/* The widget editor: one column of pickers, each appearing only when the choice before it allows it. */
+.board-dialog {
+    position: fixed;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    translate: -50% -50%;
+    z-index: 6;
+    inline-size: min(520px, calc(100vw - 24px));
+    max-block-size: calc(100dvh - 24px);
+    overscroll-behavior: contain;
+}
+.board-dialog > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 10px 0 18px;
+}
+.board-dialog h2 {
+    font-size: 15px;
+}
+.widget-form {
+    display: grid;
+    gap: 14px;
+    padding: 12px 18px 18px;
+}
+.widget-form .segmented {
+    justify-self: start;
+    flex-wrap: wrap;
+}
+.widget-form footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: end;
+    gap: 8px;
+    padding-block-start: 4px;
+}
+.widget-form-reason {
+    margin-inline-end: auto;
+    color: var(--muted);
+    font-size: 12px;
+}
+.funnel-steps {
+    display: grid;
+    gap: 6px;
+}
+.funnel-steps li {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+}
+.funnel-steps li > span {
+    color: var(--muted);
+    font-size: 12px;
+    text-align: center;
+}
+.add-step {
+    justify-self: start;
+}
+
+/* Saved views live in the toolbar of every screen. */
+.saved-views {
+    width: min(320px, calc(100vw - 16px));
+    padding: 5px;
+}
+.saved-views ul li {
+    display: flex;
+    align-items: center;
+}
+.saved-views ul .option {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.saved-views .option[aria-current='page'] {
+    color: var(--accent);
+}
+.saved-views .option:hover {
+    background: var(--hover);
+}
+.views-empty,
+.views-form label {
+    color: var(--muted);
+    font-size: 12.5px;
+    text-wrap: pretty;
+}
+.views-empty {
+    padding: 2px 10px 8px;
+}
+.views-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-block-start: 4px;
+    padding: 10px 10px 8px;
+    border-block-start: 1px solid var(--line);
+}
+.views-form input {
+    justify-content: flex-start;
+    min-width: 0;
+    text-align: start;
+}
+.views-error {
+    color: var(--negative);
+    font-size: 12.5px;
+}
+@media (width < 768px) {
+    .views-label {
+        display: none;
+    }
+}

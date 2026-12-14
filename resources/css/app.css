@@ -1,0 +1,348 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import './admin.css';
+@import './products.css';
+@import './charts.css';
+@import './overview.css';
+@import './boards.css';
+@import './health.css';
+@import './alerts.css';
+@import './traffic.css';
+@import './sales.css';
+@import './audience.css';
+@import './live.css';
+@import './customers.css';
+@import './auth.css';
+@import './settings.css';
+@import './sharing.css';
+@import './data.css';
+
+@source '../js';
+@source not '../../storage';
+
+@theme {
+    --font-sans: 'Inter Variable', system-ui, sans-serif;
+}
+
+:root {
+    color-scheme: light dark;
+    --ground: light-dark(#f4f4f6, #0e0e11);
+    --canvas: light-dark(#fafafb, #121215);
+    --surface: light-dark(#fff, #19191d);
+    --raised: light-dark(#fff, #232328);
+    --ink: light-dark(#17171c, #f2f2f4);
+    --secondary: light-dark(#4d4e58, #c4c5cd);
+    --muted: light-dark(#686a75, #9a9ba6);
+    --line: light-dark(#ebebef, #27272d);
+    --edge: light-dark(#e0e0e6, #34343b);
+    --hover: light-dark(#f2f2f5, #222227);
+    --track: light-dark(#f0f0f3, #25252b);
+    --pressed: light-dark(#e9e9ee, #2c2c33);
+    --accent: light-dark(#6644dc, #b3a0ff);
+    --selected: light-dark(#efebfe, #2b2547);
+    --positive: light-dark(#08794d, #69deb0);
+    --negative: light-dark(#bd4131, #ff9487);
+    --warning: light-dark(#c4650f, #ffba64);
+    --compare: light-dark(#8f919e, #70727e);
+    --focus-ring: var(--accent);
+    /* Categorical order validated for CVD in both themes (dataviz validate_palette). Slot 6 folds "Other". */
+    --ts-chart-1: light-dark(#6a4ce2, #9887ef);
+    --ts-chart-2: light-dark(#00b894, #00a888);
+    --ts-chart-3: light-dark(#f47230, #e76624);
+    --ts-chart-4: light-dark(#257de0, #338ced);
+    --ts-chart-5: light-dark(#ee7fac, #e24d8b);
+    --ts-chart-6: var(--compare);
+    --drop: 0 1px 2px light-dark(#12122008, #0000004d);
+    --radius-panel: 14px;
+    --radius-control: 8px;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --press: 100ms;
+    --fast: 120ms;
+    --quick: 150ms;
+    --enter: 220ms;
+    --exit: 160ms;
+    --target: 34px;
+    background: var(--canvas);
+    color: var(--ink);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    -webkit-tap-highlight-color: transparent;
+}
+:root[data-theme='light'] {
+    color-scheme: light;
+}
+:root[data-theme='dark'] {
+    color-scheme: dark;
+}
+body {
+    position: relative;
+    min-height: 100svh;
+}
+#app {
+    isolation: isolate;
+}
+button,
+a,
+[role='menuitemradio'] {
+    touch-action: manipulation;
+    cursor: pointer;
+}
+button:disabled {
+    opacity: 0.42;
+    cursor: default;
+}
+:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+}
+svg.lucide {
+    flex: none;
+    stroke-width: 1.75;
+}
+svg.lucide[width='24'] {
+    width: 17px;
+    height: 17px;
+}
+h1,
+h2,
+h3 {
+    font-weight: 600;
+    letter-spacing: -0.015em;
+}
+h1 {
+    font-size: 16px;
+}
+h2 {
+    font-size: 14px;
+    font-weight: 560;
+}
+.control,
+.icon,
+.nav-item,
+.option,
+.compare,
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: var(--target);
+    border-radius: var(--radius-control);
+    line-height: 1.35;
+    font-size: 13px;
+    font-weight: 500;
+}
+.control,
+.icon,
+.chip {
+    justify-content: center;
+    white-space: nowrap;
+}
+.control {
+    padding: 6px 11px;
+    background: var(--raised);
+    border: 1px solid var(--edge);
+    box-shadow: var(--drop);
+    letter-spacing: -0.012em;
+}
+.control svg {
+    color: var(--secondary);
+}
+.control.primary {
+    background: var(--ink);
+    color: var(--surface);
+    border-color: var(--ink);
+}
+.control.primary svg {
+    color: inherit;
+}
+.icon {
+    min-width: var(--target);
+    color: var(--muted);
+}
+.icon[aria-pressed='true'] .lucide-star {
+    fill: var(--warning);
+    color: var(--warning);
+}
+.chip,
+.control[aria-pressed='true'] {
+    color: var(--ink);
+    background: var(--pressed);
+}
+.caption {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 500;
+    padding: 6px 10px;
+}
+/* One chevron for every select, with room to breathe; the native arrow hugs the border. */
+select:not([multiple]) {
+    appearance: none;
+    padding-inline: 10px 30px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23868893' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 14px;
+    text-overflow: ellipsis;
+}
+.panel {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+    box-shadow: var(--drop);
+}
+.overlay {
+    z-index: 8;
+}
+.floating {
+    border: 1px solid var(--edge);
+    border-radius: 12px;
+    background: var(--raised);
+    box-shadow:
+        0 2px 6px #1011200c,
+        0 12px 30px #1213251a;
+    transform-origin: var(--transform-origin);
+    max-height: var(--available-height);
+    overflow: auto;
+}
+.options {
+    padding: 5px;
+    min-width: 196px;
+}
+.option {
+    width: 100%;
+    padding-inline: 10px;
+}
+.option[data-highlighted] {
+    background: var(--hover);
+}
+.option[data-checked] {
+    color: var(--accent);
+}
+.dates {
+    padding: 16px;
+    max-width: calc(100vw - 16px);
+}
+.dates .rdp-root {
+    --rdp-accent-color: var(--accent);
+    --rdp-accent-background-color: var(--selected);
+    --rdp-day-width: min(44px, calc((100vw - 52px)/7));
+    --rdp-day_button-width: var(--rdp-day-width);
+    --rdp-day_button-height: 44px;
+    --rdp-range_start-date-background-color: var(--accent);
+    --rdp-range_end-date-background-color: var(--accent);
+}
+.dates h2,
+.dates .rdp-caption_label {
+    font-size: 15px;
+    font-weight: 600;
+}
+.compare {
+    cursor: pointer;
+    margin-block: 8px 14px;
+    accent-color: var(--accent);
+}
+.compare input {
+    width: 16px;
+    height: 16px;
+}
+.backdrop {
+    position: absolute;
+    inset: 0;
+    min-height: 100dvh;
+    background: light-dark(#17182b50, #0008);
+    z-index: 5;
+}
+.drawer {
+    position: fixed;
+    inset-inline-end: 0;
+    inset-block: 0;
+    z-index: 6;
+    overflow: auto;
+    background: var(--surface);
+    box-shadow: -10px 0 42px #12132514;
+    overscroll-behavior: contain;
+}
+@media (hover: hover) and (pointer: fine) {
+    :is(.icon, .control, .nav-item):not(:disabled):hover {
+        background-color: var(--hover);
+        color: var(--ink);
+    }
+    .control.primary:hover {
+        background: color-mix(in oklch, var(--ink) 86%, var(--surface));
+        color: var(--surface);
+    }
+}
+button:not(:disabled):active {
+    filter: brightness(0.93);
+}
+@media (prefers-reduced-motion: no-preference) {
+    .icon,
+    .control,
+    .nav-item {
+        transition:
+            transform var(--quick) var(--ease-out),
+            background-color var(--quick) var(--ease-out);
+    }
+    :is(.control, .icon, .nav-item):not(:disabled):active {
+        transform: scale(0.98);
+        transition-duration: var(--press);
+    }
+    .floating {
+        transition:
+            opacity var(--quick) var(--ease-out),
+            transform var(--quick) var(--ease-out);
+    }
+    .floating:is([data-starting-style], [data-ending-style]) {
+        opacity: 0;
+        transform: scale(0.97);
+    }
+    .floating[data-ending-style] {
+        transition-duration: var(--fast);
+    }
+    .backdrop {
+        transition: opacity var(--enter) var(--ease-out);
+    }
+    .backdrop:is([data-starting-style], [data-ending-style]) {
+        opacity: 0;
+    }
+    .drawer {
+        transition: transform var(--enter) var(--ease-out);
+    }
+    .drawer:is([data-starting-style], [data-ending-style]) {
+        transform: translateX(100%);
+    }
+    .mobile-menu:is([data-starting-style], [data-ending-style]) {
+        transform: translateX(-100%);
+    }
+    :is(.drawer, .backdrop)[data-ending-style] {
+        transition-duration: var(--exit);
+        pointer-events: none;
+    }
+}
+@media (any-pointer: coarse), (width < 768px) {
+    :root {
+        --target: 44px;
+    }
+    input,
+    select,
+    textarea,
+    .field :is(input, select) {
+        font-size: 16px;
+    }
+}
+.range-hint {
+    color: var(--muted);
+    font-size: 12px;
+}
+.dates .rdp-selected {
+    font-size: 14px;
+    font-weight: 580;
+}
+.dates .rdp-range_middle {
+    font-weight: 480;
+}
+.dates .rdp-button_previous,
+.dates .rdp-button_next {
+    width: var(--target);
+    height: var(--target);
+}

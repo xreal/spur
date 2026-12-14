@@ -1,0 +1,20 @@
+# One domain for everything: the dashboard, the webhooks and the tracker.
+# Caddy fetches and renews the certificate on its own. Replaced by
+# `spur update`; the domain comes from SPUR_DOMAIN in .env.
+
+{$SPUR_DOMAIN} {
+	encode zstd gzip
+
+	# The script and the events go straight to the ingest, past the app.
+	# Its /metrics and /healthz stay inside the server.
+	@ingest path /s.js /e /e/orb
+	handle @ingest {
+		reverse_proxy ingest:8088
+	}
+
+	handle {
+		reverse_proxy app:8000
+	}
+
+	header -Server
+}

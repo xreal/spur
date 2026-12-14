@@ -1,0 +1,53 @@
+/* Sales & checkout: what got in the way of buying, and what carts chose. */
+
+.friction-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 6px 0 10px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+.friction-table :is(th, td) {
+    padding: 5px 16px;
+    text-align: end;
+    font-weight: 400;
+    white-space: nowrap;
+}
+.friction-table thead :is(th, td) {
+    color: var(--muted);
+    font-size: 12px;
+}
+.friction-table tbody th {
+    width: 100%;
+    text-align: start;
+    color: var(--secondary);
+}
+.friction-table td .delta {
+    display: inline-flex;
+    vertical-align: middle;
+}
+@container (width < 400px) {
+    .friction-table :is(th, td) {
+        padding-inline: 10px;
+    }
+    .friction-table .friction-change {
+        display: none;
+    }
+}
+
+/* Refusal codes and rejected fields side by side once both get a readable width. */
+.friction-reasons {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    border-block-start: 1px solid var(--line);
+}
+.friction-reasons:empty {
+    display: none;
+}
+
+.choices {
+    container-type: inline-size;
+}
+.choice-note {
+    padding-block: 0 14px;
+}

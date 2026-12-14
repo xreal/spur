@@ -1,0 +1,22 @@
+/* Live: refreshed in place, so nothing may jump while figures come and go. */
+.live-pill {
+    padding-inline: 10px;
+}
+.live-updated {
+    color: var(--muted);
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.live-updated[data-stale] {
+    color: var(--warning);
+}
+.live-waiting {
+    display: grid;
+    place-items: center;
+    min-block-size: 236px;
+}
+/* Room for a full list, so a poll with fewer rows never moves what lies below. */
+.live-list {
+    min-block-size: 290px;
+}

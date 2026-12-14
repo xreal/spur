@@ -1,0 +1,733 @@
+/* Panels: one contour per analysis, a quiet header, then the data. */
+.panel-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 46px;
+    padding: 0 16px;
+    border-block-end: 1px solid var(--line);
+}
+.panel-head h2 {
+    margin-inline-end: auto;
+}
+.panel-note {
+    color: var(--muted);
+    font-size: 12px;
+}
+.panel-lead {
+    color: var(--muted);
+    font-size: 12.5px;
+    padding: 14px 16px 0;
+    text-wrap: pretty;
+}
+.panel-message {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 20px 16px;
+    color: var(--muted);
+    font-size: 13px;
+    text-wrap: pretty;
+}
+.panel-lead strong {
+    color: var(--ink);
+    font-weight: 560;
+}
+.tabs {
+    position: relative;
+    gap: 18px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.tab {
+    min-height: 46px;
+    font-size: 13px;
+    color: var(--muted);
+    white-space: nowrap;
+}
+.tab[data-active] {
+    color: var(--ink);
+    font-weight: 500;
+}
+.tab-indicator {
+    position: absolute;
+    inset-block-end: -1px;
+    inset-inline-start: 0;
+    height: 2px;
+    border-radius: 2px;
+    width: var(--active-tab-width);
+    translate: var(--active-tab-left);
+    background: var(--ink);
+}
+.tab-panel:focus-visible {
+    outline-offset: -3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .tab-indicator {
+        transition:
+            translate var(--quick) var(--ease-out),
+            width var(--quick) var(--ease-out);
+    }
+}
+
+/* Bar list: the bar sits behind the name; figures stay right-aligned in their own columns. */
+/* A statement of the period's sales: figures right-aligned, totals set off by a rule. */
+.sales-breakdown {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 6px 0 10px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+.sales-breakdown :is(th, td) {
+    padding: 5px 16px;
+    text-align: end;
+    font-weight: 400;
+    white-space: nowrap;
+}
+.sales-breakdown tbody th {
+    width: 100%;
+    text-align: start;
+    color: var(--secondary);
+}
+.sales-breakdown thead,
+.sales-breakdown td + td {
+    color: var(--muted);
+}
+.sales-breakdown thead :is(th, td) {
+    font-size: 12px;
+}
+.sales-breakdown tr[data-total='true'] :is(th, td) {
+    border-block-start: 1px solid var(--line);
+    color: var(--ink);
+    font-weight: 560;
+}
+.sales-breakdown tr[data-total='true'] td + td {
+    color: var(--muted);
+    font-weight: 400;
+}
+
+.bar-list {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0 4px;
+    padding: 6px 12px 10px;
+    font-size: 13px;
+}
+.bar-list th,
+.bar-list td {
+    text-align: end;
+    font-weight: 400;
+    white-space: nowrap;
+    padding-inline: 8px;
+}
+.bar-list thead th {
+    color: var(--muted);
+    font-size: 12px;
+    padding-block: 6px 0;
+}
+/* max-width: 0 lets the name column take what the figures leave instead of widening the table past its panel. */
+.bar-list :is(thead, tbody) th:first-child {
+    text-align: start;
+    width: 100%;
+    max-width: 0;
+    padding-inline: 0 8px;
+}
+.bar-list td {
+    color: var(--muted);
+}
+.bar-list td[data-strong='true'] {
+    color: var(--ink);
+    font-weight: 500;
+}
+.bar-cell {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 30px;
+    border-radius: 6px;
+    text-align: start;
+}
+.bar-cell .bar {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    min-inline-size: 4px;
+    border-radius: inherit;
+    background: var(--track);
+}
+.bar-label {
+    position: relative;
+    min-width: 0;
+    padding-inline: 8px;
+    overflow: clip;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.bar-label :is(small, .quiet) {
+    color: var(--muted);
+}
+.bar-label small {
+    margin-inline-start: 8px;
+    font-size: 12px;
+}
+/* Wide columns step aside before the name gets squeezed. */
+@container (width < 640px) {
+    .bar-list [data-wide='true'] {
+        display: none;
+    }
+}
+.code {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--secondary);
+    background: var(--surface);
+    border-radius: 4px;
+    padding: 1px 4px;
+    box-shadow: 0 0 0 1px var(--line);
+}
+/* Flags and source icons sit before a name: in a bar label its gap spaces them, in running text a small margin. */
+.flag,
+.source-icon {
+    display: inline-block;
+    flex: none;
+    inline-size: 16px;
+    block-size: 16px;
+    vertical-align: -0.2em;
+    margin-inline-end: 0.4em;
+}
+.bar-label :is(.flag, .source-icon) {
+    margin-inline-end: 0;
+}
+.flag {
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px var(--line);
+}
+img.source-icon {
+    border-radius: 3px;
+}
+.source-icon.initial {
+    display: inline-grid;
+    place-items: center;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--muted);
+    background: var(--surface);
+    border-radius: 4px;
+    box-shadow: 0 0 0 1px var(--line);
+}
+.badge {
+    font-size: 11px;
+    font-weight: 500;
+    border-radius: 999px;
+    padding: 1px 7px;
+    color: var(--muted);
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--line);
+}
+.badge[data-tone='negative'] {
+    color: var(--negative);
+    background: color-mix(in oklch, var(--negative) 9%, var(--surface));
+    box-shadow: 0 0 0 1px color-mix(in oklch, var(--negative) 18%, transparent);
+}
+@media (hover: hover) and (pointer: fine) {
+    button.bar-cell:hover .bar {
+        background: var(--pressed);
+    }
+    button.bar-cell .bar {
+        transition: background-color var(--quick) var(--ease-out);
+    }
+}
+
+/* Funnel: columns keep their share of the first step; the gap between two columns holds the loss and the time it took. */
+.funnel {
+    --gap: 64px;
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-columns: var(--gap) minmax(0, 1fr);
+    grid-template-rows: auto 150px auto;
+    row-gap: 8px;
+    padding: 18px 16px 16px;
+}
+.funnel li {
+    display: grid;
+    grid-row: span 3;
+    grid-column: span 2;
+    grid-template-rows: subgrid;
+    grid-template-columns: subgrid;
+}
+.funnel li:first-child {
+    grid-column: span 1;
+}
+.funnel-figure {
+    grid-row: 1;
+    grid-column: -2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 6px;
+}
+.funnel-figure strong {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+.funnel-figure span {
+    color: var(--muted);
+    font-size: 12px;
+}
+.funnel-column {
+    grid-row: 2;
+    grid-column: -2;
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    border-radius: 6px;
+    background: var(--track);
+}
+.funnel-column > span {
+    inline-size: 100%;
+    block-size: var(--share);
+    min-block-size: 2px;
+    border-radius: 4px;
+    background: var(--ts-chart-1);
+}
+.funnel-column > i {
+    position: absolute;
+    inset-inline: -3px;
+    inset-block-end: var(--before);
+    block-size: 2px;
+    margin-block-end: -1px;
+    border-radius: 2px;
+    background: var(--ink);
+    opacity: 0.55;
+}
+.funnel-step {
+    grid-row: 3;
+    grid-column: -2;
+    /* The gap beside a column is empty down here, so a long word may borrow from it instead of breaking. */
+    margin-inline-end: -12px;
+    font-size: 12.5px;
+    line-height: 1.35;
+    color: var(--secondary);
+    overflow-wrap: break-word;
+    hyphens: auto;
+}
+.funnel-step span {
+    display: block;
+    color: var(--muted);
+    font-size: 11.5px;
+}
+.funnel-legend {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 16px 14px;
+    color: var(--muted);
+    font-size: 12px;
+}
+.funnel-legend i {
+    inline-size: 14px;
+    block-size: 2px;
+    border-radius: 2px;
+    background: var(--ink);
+    opacity: 0.55;
+}
+.funnel-drop {
+    grid-row: 2;
+    grid-column: 1;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 2px;
+    color: var(--muted);
+    font-size: 11.5px;
+    white-space: nowrap;
+}
+.funnel-drop strong {
+    color: var(--secondary);
+    font-size: 12.5px;
+    font-weight: 560;
+}
+.funnel-drop[data-leak='true'] strong {
+    color: var(--negative);
+}
+/* Tighter cards: each gap takes only the width of its own figures, so the columns keep room for their labels. */
+@container (width < 760px) {
+    .funnel {
+        --gap: auto;
+    }
+    .funnel-drop {
+        padding-inline: 3px;
+    }
+    .funnel-drop strong {
+        font-size: 12px;
+    }
+    .funnel-drop small {
+        font-size: 11px;
+    }
+    .funnel-step {
+        font-size: 12px;
+    }
+}
+/* Too narrow for columns: the same markup reads top to bottom as rows. */
+@container (width < 480px) {
+    .funnel {
+        grid-auto-flow: row;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: none;
+        row-gap: 0;
+    }
+    .funnel li,
+    .funnel li:first-child {
+        grid-column: 1 / -1;
+        grid-row: auto;
+        grid-template-rows: none;
+        row-gap: 6px;
+    }
+    .funnel-drop {
+        grid-row: 1;
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        margin-inline-start: 3px;
+        padding-block: 7px 3px;
+        padding-inline-start: 10px;
+        border-inline-start: 1px dashed var(--edge);
+    }
+    .funnel-step {
+        grid-row: 2;
+        grid-column: 1;
+        font-size: 13px;
+    }
+    .funnel-step span {
+        display: inline;
+        margin-inline-end: 4px;
+    }
+    .funnel-figure {
+        grid-row: 2;
+        grid-column: 2;
+    }
+    .funnel-figure strong {
+        font-size: 14px;
+        font-weight: 560;
+    }
+    .funnel-column {
+        grid-row: 3;
+        grid-column: 1 / -1;
+        block-size: 8px;
+        border-radius: 8px;
+    }
+    .funnel-column > span {
+        block-size: 100%;
+        inline-size: var(--share);
+        min-inline-size: 3px;
+        border-radius: inherit;
+    }
+    .funnel-column > i {
+        inset-inline: var(--before) auto;
+        inset-block: -3px;
+        block-size: auto;
+        inline-size: 2px;
+        margin: 0 0 0 -1px;
+    }
+}
+
+/* Stats: read-only figures that frame the chart under them. Always one row, the values wrap before they collide. */
+.stats {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    border-block-end: 1px solid var(--line);
+}
+.stats:last-child {
+    border-block-end: 0;
+}
+.stats > div {
+    display: grid;
+    align-content: start;
+    gap: 3px;
+    padding: 14px 16px;
+}
+.stats > div + div {
+    border-inline-start: 1px solid var(--line);
+}
+.stats dt {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 12.5px;
+}
+/* Change sits under the value in every cell, never beside some and under others. */
+.stat-value {
+    display: grid;
+    justify-items: start;
+    gap: 2px;
+    font-size: 21px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+.stat-value .delta {
+    letter-spacing: 0;
+}
+.stat-detail {
+    color: var(--muted);
+    font-size: 12px;
+}
+@container (width < 520px) {
+    .stats > div {
+        padding: 12px;
+    }
+    .stat-value {
+        font-size: 18px;
+    }
+}
+
+/* Verdicts: colour only where it carries a judgement (good, needs work, poor). */
+[data-tone='positive'] {
+    --tone: var(--positive);
+}
+[data-tone='warning'] {
+    --tone: var(--warning);
+}
+[data-tone='negative'] {
+    --tone: var(--negative);
+}
+.verdict {
+    color: var(--tone);
+}
+.status {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--secondary);
+    white-space: nowrap;
+}
+.status::before {
+    content: '';
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--tone);
+}
+.status:not([data-tone]) {
+    --tone: var(--muted);
+}
+
+/* Gauge: a ring of ticks, lit up to the value, in the colour of its verdict. */
+.gauge {
+    position: relative;
+    display: grid;
+    place-items: center;
+    inline-size: 80px;
+    aspect-ratio: 1;
+}
+.gauge:not([data-tone]) {
+    --tone: var(--muted);
+}
+.gauge svg {
+    position: absolute;
+    inset: 0;
+}
+.gauge line {
+    stroke: var(--edge);
+    stroke-width: 3.2;
+    stroke-linecap: round;
+}
+.gauge line[data-lit='true'] {
+    stroke: var(--tone);
+}
+.gauge-value {
+    color: var(--tone);
+    font-size: 19px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+.gauge-value small {
+    font-size: 12px;
+    font-weight: 500;
+    margin-inline-start: 1px;
+}
+
+/* Heatmap and cohort: one hue, more is stronger, mixed from the track so both themes stay readable. */
+.heatmap {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 3px;
+    padding: 10px 13px 12px;
+    table-layout: fixed;
+}
+.heatmap-labels {
+    width: 40px;
+}
+.heatmap th {
+    padding-inline-end: 8px;
+    text-align: start;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--muted);
+}
+.heatmap tbody td {
+    height: 18px;
+    border-radius: 3px;
+    background: color-mix(in oklch, var(--ts-chart-1) var(--level), var(--track));
+}
+.heatmap td[data-peak='true'] {
+    box-shadow:
+        0 0 0 1.5px var(--surface),
+        0 0 0 3px var(--ink);
+}
+.heatmap tfoot td {
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: visible;
+    padding-block-start: 4px;
+}
+/* Labels and sizes take the width they need; the rate columns share the rest equally. */
+.cohort {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 3px;
+    padding: 10px 13px 14px;
+    font-size: 12px;
+}
+.cohort th {
+    width: 1%;
+    font-weight: 400;
+    color: var(--muted);
+    text-align: start;
+    white-space: nowrap;
+    padding-inline-end: 10px;
+}
+.cohort thead th:nth-child(n + 3) {
+    width: calc(100% / var(--columns));
+    padding-inline-end: 0;
+    text-align: center;
+}
+.cohort thead th:nth-child(2) {
+    text-align: end;
+}
+.cohort tbody td {
+    height: 30px;
+    text-align: center;
+    border-radius: 5px;
+    color: var(--ink);
+    background: color-mix(in oklch, var(--ts-chart-1) var(--level), var(--track));
+}
+.cohort td[data-strong='true'] {
+    color: light-dark(#fff, #120f24);
+}
+.cohort td.cohort-size {
+    background: none;
+    color: var(--secondary);
+    text-align: end;
+    white-space: nowrap;
+    padding-inline-end: 10px;
+}
+.cohort td.cohort-open {
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* Segmented bar: one whole, a few parts; the rows carry names and figures. */
+.segmented-bar {
+    padding: 16px;
+}
+.segments {
+    display: flex;
+    gap: 2px;
+    height: 10px;
+    border-radius: 10px;
+    overflow: clip;
+}
+.segments span {
+    min-width: 4px;
+}
+.segmented-bar ul,
+.series-legend {
+    display: grid;
+    margin-block-start: 12px;
+}
+.segmented-bar li,
+.series-legend li {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 36px;
+    font-size: 13px;
+    border-block-end: 1px solid var(--line);
+}
+.segmented-bar li:last-child,
+.series-legend li:last-child {
+    border: 0;
+}
+:is(.segmented-bar, .series-legend) i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
+}
+.segmented-bar small {
+    color: var(--muted);
+    font-size: 12px;
+    margin-inline-end: auto;
+}
+.segmented-bar strong,
+.series-legend strong {
+    font-weight: 500;
+}
+:is(.segmented-bar, .series-legend) :is(.share, small) {
+    color: var(--muted);
+    min-width: 4ch;
+    text-align: end;
+    font-size: 12px;
+}
+.series-legend span {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.series-legend strong {
+    white-space: nowrap;
+}
+.series-legend {
+    margin: 0;
+    align-content: center;
+}
+
+.split-chart {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(250px, 34%);
+    gap: 20px;
+    padding: 14px 16px 10px;
+    color: var(--muted);
+}
+.split-chart .series-legend {
+    color: var(--ink);
+}
+@container (width < 780px) {
+    .split-chart {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 4px;
+    }
+    .split-chart .series-legend {
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        column-gap: 20px;
+    }
+    .split-chart .series-legend li {
+        min-height: 30px;
+        border: 0;
+    }
+}

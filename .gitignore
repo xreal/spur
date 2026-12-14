@@ -1,0 +1,41 @@
+# Secrets and local state
+.env
+.env.backup
+.env.production
+/storage/*.sqlite*
+/storage/wal/
+/storage/geoip/
+
+# Build output and binaries
+/node_modules
+/public/build
+/public/hot
+/site/dist
+/site/.wrangler
+/bootstrap/ssr
+/app
+/app.exe
+/spur-ingest
+/bin/
+/storage/framework/air
+/storage/framework/air-queue
+
+# GeoIP databases and ClickHouse data
+*.mmdb
+/clickhouse/data/
+
+# Editors and OS
+*.log
+.DS_Store
+Thumbs.db
+/.codex
+/.cursor/
+/.idea
+/.nova
+/.vite
+/.vscode
+/.zed
+
+# Playwright
+/test-results/
+/playwright-report/

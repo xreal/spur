@@ -1,0 +1,269 @@
+/* Two analyses side by side when both get a readable width, otherwise stacked. No breakpoint ladder. */
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
+    gap: 16px;
+}
+.dashboard-grid.thirds {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+}
+.dashboard-grid > .panel {
+    container-type: inline-size;
+    min-width: 0;
+}
+
+/* Web vitals: how fast the shop feels, what slowness costs, and where to fix it first. */
+.vitals-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+}
+.vitals-body > section {
+    container-type: inline-size;
+    min-width: 0;
+    padding: 14px 16px 6px;
+}
+.vitals-body > section + section {
+    border-inline-start: 1px solid var(--line);
+}
+.vitals-body h3,
+.live h3 {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 0;
+}
+.vitals-lead {
+    color: var(--muted);
+    font-size: 12.5px;
+    margin-block-start: 4px;
+    text-wrap: pretty;
+}
+.vitals-lead strong {
+    color: var(--ink);
+    font-weight: 560;
+}
+.vitals-body .bar-list {
+    padding: 4px 0 10px;
+}
+.vitals-gauges {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 8px;
+    padding-block: 14px 12px;
+}
+.vitals-gauges figure {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    text-align: center;
+}
+.vitals-gauges figcaption {
+    display: grid;
+    gap: 1px;
+    font-size: 12px;
+    color: var(--muted);
+}
+.vitals-gauges figcaption strong {
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 560;
+}
+@container (width >= 380px) {
+    .vitals-gauges {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+@container (width < 1000px) {
+    .vitals-body {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .vitals-body > section:first-child {
+        grid-column: 1 / -1;
+    }
+    .vitals-body > section + section {
+        border-block-start: 1px solid var(--line);
+    }
+    .vitals-body > section:nth-child(2) {
+        border-inline-start: 0;
+    }
+}
+@container (width < 640px) {
+    .vitals-body {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .vitals-body > section + section {
+        border-inline-start: 0;
+    }
+}
+
+/* The one thing that needs a look today, with its size and the way in. */
+.attention-list {
+    display: grid;
+    gap: 16px;
+}
+.attention {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 12px 12px 14px;
+}
+.attention-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    color: var(--warning);
+    background: color-mix(in oklch, var(--warning) 12%, var(--surface));
+}
+.attention p {
+    display: grid;
+    gap: 2px;
+    margin-inline-end: auto;
+    font-size: 13px;
+    color: var(--muted);
+}
+.attention p strong {
+    color: var(--ink);
+    font-weight: 560;
+    font-size: 14px;
+}
+.overview-link {
+    flex: none;
+}
+
+/* A site without its first event: what is missing and the one way to it, in place of empty charts. */
+.not-connected {
+    display: grid;
+    justify-items: center;
+    gap: 14px;
+    padding: 48px 16px;
+    text-align: center;
+    color: var(--muted);
+}
+.not-connected p {
+    display: grid;
+    gap: 4px;
+    font-size: 13px;
+    text-wrap: pretty;
+}
+.not-connected strong {
+    color: var(--ink);
+    font-weight: 560;
+    font-size: 14px;
+}
+
+/* Live: right now, independent of the reporting period. */
+.live {
+    display: grid;
+    grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.1fr) minmax(0, 1.1fr);
+}
+.live > * {
+    min-width: 0;
+    padding: 14px 16px;
+}
+.live > * + * {
+    border-inline-start: 1px solid var(--line);
+}
+.live h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--positive);
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--positive) 18%, transparent);
+}
+.live-figure {
+    margin-block-start: 10px;
+    color: var(--muted);
+    font-size: 13px;
+}
+.live-figure strong {
+    color: var(--ink);
+    font-size: 34px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    margin-inline-end: 6px;
+    font-variant-numeric: proportional-nums;
+}
+.live-carts {
+    color: var(--secondary);
+    font-size: 13px;
+    margin-block: 2px 16px;
+}
+.live h3 {
+    margin-block-end: 8px;
+}
+.live-products {
+    padding-inline: 4px;
+}
+.live-products .bar-list {
+    padding-block-start: 2px;
+}
+.live-recent h3 {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+.live-recent h3 span {
+    color: var(--muted);
+    white-space: nowrap;
+}
+.live-recent dl {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-block: 4px 14px;
+}
+.live-recent dt {
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap;
+}
+/* Change sits under the value, so three figures of different length stay on one baseline. */
+.live-recent dd {
+    display: grid;
+    justify-items: start;
+    gap: 2px;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+.live-recent dd .delta {
+    letter-spacing: 0;
+}
+.live-recent .legend {
+    margin-block-end: 6px;
+}
+@container (width < 980px) {
+    .live {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+    .live-recent {
+        grid-column: 1 / -1;
+        border-block-start: 1px solid var(--line);
+        border-inline-start: 0;
+    }
+}
+@container (width < 600px) {
+    .live {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .live > * + * {
+        border-inline-start: 0;
+        border-block-start: 1px solid var(--line);
+    }
+}
+@media (width < 768px) {
+    .attention {
+        flex-wrap: wrap;
+    }
+    .overview-link {
+        width: 100%;
+    }
+}

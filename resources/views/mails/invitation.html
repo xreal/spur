@@ -1,0 +1,10 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>Join {{.Team}} on {{.Product}}</h1>
+<p>{{if .Inviter}}{{.Inviter}} invites you{{else}}You are invited{{end}} to see the shops of {{.Team}} as {{if eq .Role "admin"}}an admin{{else}}a member{{end}}.</p>
+{{template "mail::button" (dict "Label" "Accept the invitation" "URL" .URL)}}
+<p>The link works for {{.Days}} days.</p>
+{{end}}
+
+{{define "subcopy"}}You get this email because someone on {{.Team}} entered your address. If you did not expect it, ignore it: nothing happens until the link is opened and accepted.{{end}}

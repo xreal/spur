@@ -1,0 +1,328 @@
+.admin {
+    display: flex;
+    align-items: flex-start;
+    min-height: 100dvh;
+    background: var(--ground);
+    --bar: 56px;
+    --gutter: clamp(16px, 2.2vw, 32px);
+}
+.sidebar,
+.mobile-menu {
+    display: flex;
+    flex-direction: column;
+    background: var(--ground);
+    padding-inline: 10px;
+    padding-block-end: 12px;
+}
+.sidebar {
+    position: sticky;
+    inset-block-start: 0;
+    overflow: auto;
+    height: 100dvh;
+    width: clamp(212px, 15vw, 236px);
+    flex: none;
+}
+.brand {
+    height: var(--bar);
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.045em;
+    padding-inline: 8px;
+}
+.brand img {
+    width: 24px;
+    height: 24px;
+}
+.shop.control {
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 6px;
+    margin-block: 4px 10px;
+    min-height: 46px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    text-align: start;
+}
+.shop-name {
+    display: grid;
+    min-width: 0;
+    line-height: 1.25;
+}
+.shop strong {
+    font-weight: 560;
+    text-overflow: ellipsis;
+    overflow: clip;
+    white-space: nowrap;
+}
+.shop small {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 400;
+}
+.shop-icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    background: var(--accent);
+    color: var(--surface);
+    border-radius: 8px;
+    width: 30px;
+    height: 30px;
+    font-weight: 600;
+    font-size: 14px;
+}
+nav {
+    display: grid;
+    gap: 2px;
+    margin-block-end: 24px;
+}
+nav .caption {
+    margin-block-start: 14px;
+    padding-inline: 8px;
+}
+.nav-item {
+    color: var(--secondary);
+    width: 100%;
+    gap: 10px;
+    padding: 6px 8px;
+    font-size: 13px;
+    font-weight: 450;
+    letter-spacing: -0.005em;
+    min-height: max(var(--target), 32px);
+}
+.nav-item svg.lucide {
+    color: var(--muted);
+}
+.nav-item[aria-current='page'] {
+    background: var(--pressed);
+    color: var(--ink);
+    font-weight: 540;
+}
+.nav-item[aria-current='page'] svg.lucide {
+    color: var(--ink);
+}
+.appearance {
+    margin-block-start: auto;
+}
+.stage {
+    flex: 1;
+    min-width: 0;
+    min-height: 100dvh;
+    background: var(--canvas);
+    border-inline-start: 1px solid var(--line);
+}
+.toolbar {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 4;
+    height: var(--bar);
+    background: color-mix(in oklch, var(--canvas) 88%, transparent);
+    backdrop-filter: blur(8px);
+    border-block-end: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    padding-inline: 14px var(--gutter);
+    gap: 10px;
+    font-size: 13px;
+}
+.divider {
+    height: 16px;
+    border-inline-start: 1px solid var(--edge);
+    margin-inline-end: 5px;
+}
+.crumb,
+.demo-tag {
+    color: var(--muted);
+}
+.crumb {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: clip;
+    min-width: 32px;
+}
+.slash {
+    color: var(--compare);
+}
+.crumb-page {
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.demo-tag {
+    font-size: 12px;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-inline-end: 5px;
+}
+.demo-tag::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--warning);
+}
+.layout-picker {
+    font-size: 12px;
+}
+.admin .mobile-nav {
+    display: none;
+}
+.mobile-menu {
+    inset-inline: 0 auto;
+    width: min(295px, 95vw);
+    --bar: 62px;
+}
+.close-nav {
+    position: absolute;
+    inset-inline-end: 14px;
+    inset-block-start: 10px;
+}
+.report {
+    display: flex;
+    align-items: start;
+    min-height: calc(100dvh - var(--bar));
+}
+.content {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 20px var(--gutter) 40px;
+    flex: 1;
+    min-width: 0;
+    max-width: 1600px;
+    margin-inline: auto;
+}
+.page-heading,
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.page-heading {
+    justify-content: space-between;
+    row-gap: 12px;
+}
+.summary {
+    color: var(--secondary);
+    font-size: 14px;
+    text-wrap: pretty;
+    flex: 1 1 0;
+    min-width: min(100%, 320px);
+}
+.summary strong {
+    color: var(--ink);
+    font-weight: 600;
+}
+.segmented {
+    display: inline-flex;
+    padding: 3px;
+    gap: 2px;
+    border-radius: var(--radius-control);
+    background: var(--track);
+}
+.segmented button {
+    min-height: calc(var(--target) - 6px);
+    padding-inline: 10px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--muted);
+}
+.segmented button[aria-pressed='true'] {
+    background: var(--raised);
+    color: var(--ink);
+    box-shadow:
+        0 0 0 1px light-dark(#14142012, #ffffff14),
+        var(--drop);
+}
+@media (width >= 1280px) {
+    .admin[data-collapsed='true'] .sidebar {
+        display: none;
+    }
+}
+@media (1024px <= width < 1280px) {
+    .sidebar {
+        width: 70px;
+        padding-inline: 10px;
+    }
+    .sidebar :is(.brand span, .shop-name, .shop > svg, .nav-item span, .nav-item svg.ms-auto, .caption),
+    .admin .toggle-sidebar,
+    .divider {
+        display: none;
+    }
+    /* One axis down the rail: logo, shop and every icon sit on its centre line. */
+    .sidebar :is(.brand, .shop.control, .nav-item) {
+        justify-content: center;
+        padding-inline: 0;
+    }
+    .sidebar nav {
+        margin-block-start: 18px;
+    }
+    .sidebar nav .caption:not(:first-child) {
+        display: block;
+        font-size: 0;
+        margin: 6px 0;
+        border-block-start: 1px solid var(--line);
+        padding: 0;
+    }
+}
+@media (width < 1024px) {
+    .admin .mobile-nav {
+        display: inline-flex;
+    }
+    .sidebar,
+    .admin .toggle-sidebar,
+    .divider {
+        display: none;
+    }
+    .toolbar {
+        padding-inline: 12px 20px;
+        gap: 9px;
+    }
+}
+@media (width < 768px) {
+    .admin {
+        --gutter: 16px;
+        --bar: 56px;
+    }
+    .content {
+        padding-block-start: 16px;
+        gap: 16px;
+    }
+    .toolbar {
+        padding-inline: 6px 12px;
+        gap: 6px;
+    }
+    .slash,
+    .crumb-page,
+    .layout-picker span,
+    .export span {
+        display: none;
+    }
+    .page-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+    .actions {
+        width: 100%;
+    }
+    .period {
+        flex: 1;
+    }
+    .segmented {
+        order: 1;
+        width: 100%;
+    }
+    .segmented button {
+        flex: 1;
+    }
+}

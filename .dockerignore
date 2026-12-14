@@ -1,0 +1,27 @@
+# Only sources go into the build; anything local or generated stays out.
+.git
+.env
+.env.*
+!.env.example
+node_modules
+tracker/node_modules
+public/build
+public/hot
+storage
+bin
+app
+spur-ingest
+test-results
+playwright-report
+tracker/test-results
+.playwright-mcp
+.claude
+.agents
+.codex
+.cursor
+.idea
+.vscode
+.zed
+*.log
+*.mmdb
+clickhouse/data

@@ -1,0 +1,18 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>{{.Headline}}</h1>
+<p>{{.Detail}}</p>
+{{template "mail::panel" (render "facts" .)}}
+{{template "mail::button" (dict "Label" (print "Open " .Site) "URL" .URL)}}
+{{if .Silence}}
+<p>Maintenance or a false alarm? Silence this alert for the time you pick. Afterwards you hear once whether it is over or still going on:</p>
+<ul>
+{{range .Silence}}<li><a href="{{.URL}}">for {{.Label}}</a></li>
+{{end}}</ul>
+{{end}}
+{{end}}
+
+{{define "facts"}}<strong>{{.Site}}</strong><br>{{.When}} {{.At.Format "Mon, 2 Jan 2006 15:04 MST"}}{{end}}
+
+{{define "subcopy"}}You get this email because it is an alert channel of {{.Site}}. An admin of the site can change its channels under Alerts.{{end}}

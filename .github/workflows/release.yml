@@ -1,0 +1,67 @@
+# A tag like v1.2.3 becomes a release: checked, built for x86-64 and ARM64,
+# pushed as ghcr.io/<owner>/spur:1.2.3 (and :1.2), and published with the
+# installer attached. Servers move to it with `spur update`.
+name: Release
+
+on:
+    push:
+        tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+    contents: write
+    packages: write
+
+jobs:
+    check:
+        runs-on: ubuntu-latest
+        services:
+            clickhouse:
+                image: clickhouse/clickhouse-server:26.8
+                env: { CLICKHOUSE_PASSWORD: local }
+                ports: ['9000:9000']
+        env:
+            SPUR_TEST_CLICKHOUSE_URL: clickhouse://default:local@127.0.0.1:9000/default
+        steps:
+            - uses: actions/checkout@v5
+            - uses: actions/setup-go@v6
+              with: { go-version-file: go.mod }
+            - uses: actions/setup-node@v5
+              with: { node-version: 24, cache: npm }
+            - run: go vet ./... && go test ./...
+            - run: npm ci && npm run types:check && npm run check && npm run build
+            - run: cd tracker && npm ci && npm run build && npm run size
+            - run: git diff --exit-code tracker/dist # the committed bundle is the one the ingest embeds
+
+    image:
+        needs: check
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v5
+            - id: release
+              run: |
+                  version=${GITHUB_REF_NAME#v}
+                  echo "version=$version" >> "$GITHUB_OUTPUT"
+                  echo "minor=${version%.*}" >> "$GITHUB_OUTPUT"
+                  echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+            - uses: docker/setup-buildx-action@v3
+            - uses: docker/login-action@v3
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
+            - uses: docker/build-push-action@v6
+              with:
+                  context: .
+                  platforms: linux/amd64,linux/arm64
+                  push: true
+                  provenance: true
+                  sbom: true
+                  build-args: VERSION=${{ steps.release.outputs.version }}
+                  tags: |
+                      ${{ steps.release.outputs.image }}:${{ steps.release.outputs.version }}
+                      ${{ steps.release.outputs.image }}:${{ steps.release.outputs.minor }}
+                  cache-from: type=gha
+                  cache-to: type=gha,mode=max
+            - name: Publish the release with its installer
+              env: { GH_TOKEN: '${{ github.token }}' }
+              run: gh release create "$GITHUB_REF_NAME" deploy/install.sh --generate-notes --verify-tag

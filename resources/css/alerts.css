@@ -1,0 +1,126 @@
+/* Alerts: what went wrong lately, where the news goes, and what counts as news. */
+.alerts > .panel {
+    container-type: inline-size;
+}
+
+.channel-list {
+    display: grid;
+}
+.channel {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 12px;
+    padding: 12px 10px 12px 16px;
+}
+.channel + .channel {
+    border-block-start: 1px solid var(--line);
+}
+.channel-kind {
+    inline-size: 16px;
+    block-size: 16px;
+    margin-block-start: 2px;
+    color: var(--muted);
+}
+.channel-name {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+.channel-name strong {
+    font-weight: 560;
+}
+.channel-name > span {
+    color: var(--muted);
+    font-size: 12.5px;
+    overflow-wrap: anywhere;
+}
+.channel-error {
+    color: var(--negative);
+    font-size: 12px;
+}
+.channel-secret {
+    margin-block-start: 4px;
+    font-size: 12px;
+    color: var(--secondary);
+}
+.channel-secret summary {
+    cursor: pointer;
+    inline-size: fit-content;
+}
+.channel-secret code {
+    display: block;
+    margin-block-start: 4px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: var(--track);
+    font-family: ui-monospace, monospace;
+    overflow-wrap: anywhere;
+    user-select: all;
+}
+.channel-status {
+    padding: 10px 16px;
+    border-block-end: 1px solid var(--line);
+    color: var(--positive);
+    font-size: 13px;
+}
+.channels .panel-message {
+    flex-wrap: wrap;
+}
+
+.alert-rules dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 14px 24px;
+    padding: 14px 16px 6px;
+}
+.alert-rules dt {
+    font-size: 13.5px;
+    font-weight: 560;
+}
+.alert-rules dd {
+    color: var(--muted);
+    font-size: 12.5px;
+    text-wrap: pretty;
+}
+.alert-rules-note {
+    padding: 8px 16px 14px;
+    color: var(--muted);
+    font-size: 12.5px;
+}
+
+/* A checkbox with its label and why it matters beside it, not stacked like a text field. */
+.field-check {
+    display: flex;
+    align-items: start;
+    gap: 9px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--secondary);
+}
+.field-check input {
+    margin-block-start: 3px;
+    accent-color: var(--ink);
+}
+.field-check span {
+    display: grid;
+    gap: 2px;
+}
+.field-check small {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 400;
+}
+
+/* The page behind a silence link: what the alert's state is, before the one question. */
+.silence-state {
+    display: flex;
+    gap: 8px;
+    color: var(--positive);
+    font-size: 13.5px;
+}
+.silence-state svg {
+    flex: none;
+    inline-size: 16px;
+    margin-block-start: 1px;
+}

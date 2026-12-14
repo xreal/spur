@@ -1,0 +1,53 @@
+{
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "concurrently --kill-others --names server,queue,vite --prefix-colors blue,green,magenta \"npm run dev:server\" \"npm run dev:queue\" \"npm run dev:vite\"",
+        "dev:server": "go run github.com/air-verse/air@v1.67.4",
+        "dev:queue": "go run github.com/air-verse/air@v1.67.4 -tmp_dir storage/framework/air-queue -build.args_bin queue:work",
+        "dev:vite": "vp dev",
+        "build": "vp build",
+        "build:ssr": "vp build && vp build --ssr",
+        "ssr": "node bootstrap/ssr/app.js",
+        "types:check": "tsc --noEmit",
+        "test:ui": "playwright test tests/browser",
+        "check": "vp check",
+        "check:fix": "vp check --fix",
+        "site:build": "vp build && node site/build.mjs",
+        "site:deploy": "npm run site:build && wrangler deploy --config site/wrangler.jsonc"
+    },
+    "dependencies": {
+        "@base-ui/react": "^1.9.0",
+        "@daypicker/react": "^10.0.2",
+        "@fontsource-variable/inter": "^5.3.1",
+        "@inertiajs/react": "^3.8.0",
+        "@inertiajs/vite": "^3.8.0",
+        "@tailwindcss/vite": "^4.3.3",
+        "@tanstack/charts": "1.5.0",
+        "@types/d3-shape": "^3.2.0",
+        "@types/react": "^19.3.0",
+        "@types/react-dom": "^19.3.0",
+        "@vitejs/plugin-react": "^6.1.1",
+        "d3-shape": "^3.2.0",
+        "lucide-react": "^1.90.0",
+        "react": "^19.3.0",
+        "react-dom": "^19.3.0",
+        "simple-icons": "16.41.0",
+        "tailwindcss": "^4.3.3",
+        "typescript": "^5.9.3",
+        "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
+    },
+    "devDependencies": {
+        "@playwright/test": "^1.66.0",
+        "@types/node": "^22.13.5",
+        "concurrently": "^10.0.6",
+        "laravel-vite-plugin": "^3.2.0",
+        "vite-plus": "1.8.0"
+    },
+    "overrides": {
+        "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
+    },
+    "engines": {
+        "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
+    }
+}

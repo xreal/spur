@@ -1,0 +1,587 @@
+#!/usr/bin/env bash
+# spur - looks after Spur on this server: status, updates, backups and
+# repairs. A thin layer over Docker Compose; it ships inside every release
+# image and `spur update` replaces it along with the release.
+set -Eeuo pipefail
+
+SPUR_DIR=${SPUR_DIR:-/opt/spur}
+RELEASES_DEFAULT=https://api.github.com/repos/xreal/spur/releases/latest
+RUNTIME=(app ingest worker scheduler)
+
+# Output -------------------------------------------------------------------
+
+if [[ -t 1 ]]; then
+	BOLD=$'\e[1m' DIM=$'\e[2m' RED=$'\e[31m' GREEN=$'\e[32m' YELLOW=$'\e[33m' RESET=$'\e[0m'
+else
+	BOLD='' DIM='' RED='' GREEN='' YELLOW='' RESET=''
+fi
+
+say() { printf '  %s\n' "$*"; }
+ok() { printf '  %s✓%s %s\n' "$GREEN" "$RESET" "$*"; }
+warn() { printf '  %s!%s %s\n' "$YELLOW" "$RESET" "$*"; }
+bad() { printf '  %s✗%s %s\n' "$RED" "$RESET" "$*"; }
+die() {
+	bad "$*" >&2
+	exit 1
+}
+row() { printf '  %-16s %s\n' "$1" "$2"; }
+dot() {
+	case $2 in
+	healthy | running) printf '  %s●%s %-15s %s\n' "$GREEN" "$RESET" "$1" "${2^}" ;;
+	starting) printf '  %s●%s %-15s %s\n' "$YELLOW" "$RESET" "$1" "Starting" ;;
+	*) printf '  %s●%s %-15s %s\n' "$RED" "$RESET" "$1" "${2^}" ;;
+	esac
+}
+
+# Settings -----------------------------------------------------------------
+
+env_get() {
+	local line
+	line=$(grep -E "^$1=" "$SPUR_DIR/.env" 2>/dev/null | tail -n1) || true
+	line=${line#*=}
+	line=${line%\"}
+	printf '%s' "${line#\"}"
+}
+
+env_set() {
+	local file=$SPUR_DIR/.env
+	if grep -qE "^$1=" "$file"; then
+		sed -i.bak "s|^$1=.*|$1=$2|" "$file" && rm -f "$file.bak"
+	else
+		printf '%s=%s\n' "$1" "$2" >>"$file"
+	fi
+}
+
+compose() { docker compose --project-directory "$SPUR_DIR" -f "$SPUR_DIR/compose.yaml" "$@"; }
+
+image() { printf '%s:%s' "$(env_get SPUR_IMAGE)" "${1:-$(env_get SPUR_VERSION)}"; }
+
+# fetch pulls a release unless it is already here, e.g. loaded by hand.
+fetch() {
+	local ref
+	ref=$(image "$1")
+	docker image inspect "$ref" >/dev/null 2>&1 || docker pull -q "$ref" >/dev/null
+}
+
+require_install() {
+	[[ -f $SPUR_DIR/.env && -f $SPUR_DIR/compose.yaml ]] ||
+		die "No Spur installation in $SPUR_DIR. Install it with: curl -fsSL https://get.spur.ws | sudo bash"
+	docker info >/dev/null 2>&1 || die "Docker is not running, or this user may not use it. Try: sudo spur $COMMAND"
+}
+
+# Containers ---------------------------------------------------------------
+
+# state prints healthy, starting, unhealthy, running, exited or missing.
+state() {
+	local id
+	id=$(compose ps -aq "$1" 2>/dev/null | head -n1) || true
+	[[ -n $id ]] || {
+		echo missing
+		return
+	}
+	docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$id"
+}
+
+wait_healthy() {
+	local deadline=$((SECONDS + ${WAIT:-180})) service
+	for service in "$@"; do
+		until [[ $(state "$service") =~ ^(healthy|running)$ ]]; do
+			((SECONDS < deadline)) || return 1
+			sleep 2
+		done
+	done
+}
+
+# stats asks the app for counts it keeps; an empty answer means it is down.
+stats() { compose exec -T app spur stats 2>/dev/null || true; }
+fact() { sed -n "s/^$1=//p" <<<"$2"; }
+
+clickhouse_query() {
+	compose exec -T clickhouse clickhouse-client --password "$(env_get CLICKHOUSE_PASSWORD)" --query "$1"
+}
+
+# Releases -----------------------------------------------------------------
+
+latest_version() {
+	[[ $(env_get SPUR_UPDATE_CHECK) != false ]] || return 0
+	local url
+	url=$(env_get SPUR_RELEASES)
+	{ curl -fsS -m 5 "${url:-$RELEASES_DEFAULT}" 2>/dev/null || true; } |
+		sed -n 's/.*"tag_name": *"v\{0,1\}\([^"]*\)".*/\1/p' | head -n1
+}
+
+major() { printf '%s' "${1%%.*}"; }
+
+# newer reports whether version $1 is above $2, by semver order.
+newer() { [[ $1 != "$2" && $(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n1) == "$1" ]]; }
+
+# extract copies the deploy files out of a release image: everything in
+# $SPUR_DIR except .env, data/ and backups/ comes from there.
+extract() {
+	local version=$1 stage
+	stage=$(mktemp -d)
+	local id
+	id=$(docker create "$(image "$version")")
+	docker cp -q "$id:/deploy/." "$stage"
+	docker rm "$id" >/dev/null
+	install -m 644 "$stage/compose.yaml" "$SPUR_DIR/compose.yaml.new"
+	install -m 644 "$stage/Caddyfile" "$SPUR_DIR/Caddyfile.new"
+	install -m 755 "$stage/spur" "$SPUR_DIR/spur.new"
+	rm -rf "$SPUR_DIR/clickhouse.new" && cp -R "$stage/clickhouse" "$SPUR_DIR/clickhouse.new"
+	rm -rf "$stage"
+	# Renames, so a running copy of this script keeps reading its old file.
+	mv "$SPUR_DIR/compose.yaml.new" "$SPUR_DIR/compose.yaml"
+	mv "$SPUR_DIR/Caddyfile.new" "$SPUR_DIR/Caddyfile"
+	rm -rf "$SPUR_DIR/clickhouse" && mv "$SPUR_DIR/clickhouse.new" "$SPUR_DIR/clickhouse"
+	mv "$SPUR_DIR/spur.new" "$SPUR_DIR/spur"
+}
+
+# Commands -----------------------------------------------------------------
+
+cmd_status() {
+	require_install
+	local domain version facts
+	domain=$(env_get SPUR_DOMAIN)
+	version=$(env_get SPUR_VERSION)
+	facts=$(stats)
+
+	echo
+	say "${BOLD}Spur $version${RESET}"
+	say "${DIM}https://$domain${RESET}"
+	echo
+	dot App "$(state app)"
+	dot Ingest "$(state ingest)"
+	dot ClickHouse "$(state clickhouse)"
+	dot Worker "$(state worker)"
+	dot Scheduler "$(state scheduler)"
+	dot HTTPS "$(https_state "$domain")"
+	echo
+	if [[ -n $facts ]]; then
+		row Shops "$(fact sites "$facts")"
+		row "Events today" "$(thousands "$(fact events_today "$facts")")"
+	fi
+	row "Disk usage" "$(disk_usage)"
+	row "Last backup" "$(last_backup)"
+
+	local latest
+	latest=$(latest_version)
+	if [[ -n $latest ]] && newer "$latest" "$version"; then
+		echo
+		say "${BOLD}Update available: $latest${RESET}"
+		say "Run ${BOLD}spur update${RESET} to upgrade."
+	fi
+	echo
+}
+
+# A *.localhost trial install has a certificate from Caddy's own authority.
+https_state() {
+	local trust=() port
+	port=$(https_port)
+	[[ $1 == *.localhost ]] && trust=(-k)
+	if curl -fsS -m 5 "${trust[@]}" --resolve "$1:$port:127.0.0.1" -o /dev/null "https://$1:$port/up" 2>/dev/null; then
+		echo healthy
+	else
+		echo unreachable
+	fi
+}
+
+https_port() {
+	local port
+	port=$(env_get SPUR_HTTPS_PORT)
+	printf '%s' "${port:-443}"
+}
+
+thousands() { printf "%'d" "${1:-0}" 2>/dev/null || printf '%s' "${1:-0}"; }
+
+disk_usage() {
+	local used total
+	used=$(du -sh "$SPUR_DIR/data" 2>/dev/null | cut -f1) || true
+	total=$(df -h "$SPUR_DIR" | awk 'NR==2 {print $2}') || true
+	printf '%s / %s' "${used:-?}" "${total:-?}"
+}
+
+last_backup() {
+	local newest
+	newest=$(find "$SPUR_DIR/backups" -mindepth 1 -maxdepth 1 -type d -name '20*' 2>/dev/null | sort | tail -n1) || true
+	[[ -n $newest ]] || {
+		echo "Never"
+		return
+	}
+	ago $(($(date +%s) - $(stat -c %Y "$newest" 2>/dev/null || stat -f %m "$newest")))
+}
+
+ago() {
+	local s=$1
+	if ((s < 3600)); then
+		echo "$((s / 60)) minutes ago"
+	elif ((s < 172800)); then
+		echo "$((s / 3600)) hours ago"
+	else
+		echo "$((s / 86400)) days ago"
+	fi
+}
+
+cmd_update() {
+	require_install
+	local current target latest major_ok=false
+	current=$(env_get SPUR_VERSION)
+	for arg in "$@"; do
+		case $arg in
+		--major) major_ok=true ;;
+		-*) die "Unknown option $arg" ;;
+		*) target=${arg#v} ;;
+		esac
+	done
+
+	echo
+	if [[ -z ${target:-} ]]; then
+		latest=$(latest_version)
+		[[ -n $latest ]] || die "Couldn't look up the latest release. Name one: spur update 1.2.3"
+		target=$latest
+		if [[ $(major "$target") != "$(major "$current")" && $major_ok == false ]]; then
+			say "Spur $target is a new major version. Read its release notes, then run:"
+			say "${BOLD}spur update $target --major${RESET}"
+			echo
+			return 0
+		fi
+	fi
+	if [[ $target == "$current" ]]; then
+		ok "Spur $current is the latest version."
+		echo
+		return 0
+	fi
+	say "${BOLD}Updating Spur $current → $target${RESET}"
+	echo
+
+	free_space_for_update
+	fetch "$target" || die "Couldn't download $(image "$target")."
+	ok "Downloaded Spur $target"
+
+	local backup
+	backup=$(make_backup)
+	ok "Backed up to backups/$backup"
+	printf '%s\n' "$backup" >"$SPUR_DIR/backups/.before-update"
+
+	extract "$target"
+	env_set SPUR_PREVIOUS_VERSION "$current"
+	env_set SPUR_VERSION "$target"
+	ok "Installed the files of Spur $target"
+
+	compose stop "${RUNTIME[@]}" >/dev/null 2>&1
+	if ! compose up -d --remove-orphans >/dev/null 2>&1; then
+		update_failed "$backup" "Migrating the databases failed."
+	fi
+	ok "Databases migrated"
+	wait_healthy app ingest || update_failed "$backup" "Spur $target didn't become healthy."
+	ok "All services healthy"
+	docker image prune -f --filter "label=org.opencontainers.image.title=Spur" >/dev/null 2>&1 || true
+
+	echo
+	say "${BOLD}Spur $target is running.${RESET}"
+	echo
+}
+
+free_space_for_update() {
+	local free
+	free=$(df -Pk "$SPUR_DIR" | awk 'NR==2 {print $4}')
+	((free > 2 * 1024 * 1024)) || die "Less than 2 GB free on $SPUR_DIR. Free some space (spur backup --prune) and try again."
+}
+
+update_failed() {
+	bad "$2"
+	echo
+	say "Spur is stopped at the new version. Its logs: ${BOLD}spur logs migrate${RESET}, ${BOLD}spur logs app${RESET}"
+	say "To go back to $(env_get SPUR_PREVIOUS_VERSION) with the data from right before the update:"
+	say "${BOLD}spur restore $1${RESET}"
+	echo
+	exit 1
+}
+
+cmd_backup() {
+	require_install
+	if [[ ${1:-} == --prune ]]; then
+		prune_backups 1
+		ok "Kept only the newest backup."
+		return
+	fi
+	echo
+	local name
+	name=$(make_backup)
+	ok "Backed up to $SPUR_DIR/backups/$name"
+	say "${DIM}It holds the secrets in .env too: keep copies somewhere only you can read.${RESET}"
+	echo
+}
+
+# make_backup writes backups/<name>/ with the settings, a consistent copy of
+# the app database and a ClickHouse backup, and prints <name>.
+make_backup() {
+	local name dir
+	name=$(date -u +%Y%m%d-%H%M%S)
+	dir=$SPUR_DIR/backups/$name
+	mkdir -p "$dir" "$SPUR_DIR/backups/app" "$SPUR_DIR/backups/clickhouse"
+	chown 10001:10001 "$SPUR_DIR/backups/app" 2>/dev/null || true
+	chown 101:101 "$SPUR_DIR/backups/clickhouse" 2>/dev/null || true
+	chmod 700 "$dir"
+	install -m 600 "$SPUR_DIR/.env" "$dir/env"
+
+	local said
+	said=$(compose run --rm --no-deps -T app spur db:snapshot "/app/storage/backups/$name.sqlite" 2>&1) ||
+		die "Couldn't copy the app database: $said"
+	mv "$SPUR_DIR/backups/app/$name.sqlite" "$dir/app.sqlite"
+
+	compose up -d clickhouse >/dev/null 2>&1
+	wait_healthy clickhouse || die "ClickHouse isn't running, so there is no backup of the analytics."
+	clickhouse_query "BACKUP DATABASE spur TO File('/backups/$name.zip')" >/dev/null ||
+		die "ClickHouse couldn't write its backup."
+	mv "$SPUR_DIR/backups/clickhouse/$name.zip" "$dir/clickhouse.zip"
+
+	prune_backups "$(env_get SPUR_BACKUP_KEEP)"
+	printf '%s' "$name"
+}
+
+prune_backups() {
+	local keep=${1:-7}
+	{ find "$SPUR_DIR/backups" -mindepth 1 -maxdepth 1 -type d -name '20*' || true; } | sort | head -n "-$keep" | xargs -r rm -rf
+}
+
+cmd_restore() {
+	require_install
+	local name=${1:-} yes=${2:-}
+	if [[ -z $name ]]; then
+		echo
+		say "${BOLD}Backups${RESET}"
+		{ find "$SPUR_DIR/backups" -mindepth 1 -maxdepth 1 -type d -name '20*' -printf '  %f\n' 2>/dev/null || true; } | sort -r
+		echo
+		say "Restore one with: ${BOLD}spur restore <name>${RESET}"
+		echo
+		return
+	fi
+	local dir=$SPUR_DIR/backups/$name
+	[[ -f $dir/env && -f $dir/app.sqlite && -f $dir/clickhouse.zip ]] || die "No complete backup named $name."
+
+	echo
+	say "${BOLD}Restore $name${RESET}"
+	say "This replaces every setting, account and event recorded since then."
+	if [[ $yes != --yes ]]; then
+		[[ -t 0 ]] || die "Confirm with: spur restore $name --yes"
+		read -r -p "  Type the backup's name to go on: " answer
+		[[ $answer == "$name" ]] || die "Nothing restored."
+	fi
+	echo
+
+	compose stop "${RUNTIME[@]}" >/dev/null 2>&1
+	install -m 600 "$SPUR_DIR/.env" "$SPUR_DIR/.env.before-restore"
+	install -m 600 "$dir/env" "$SPUR_DIR/.env"
+	local version
+	version=$(env_get SPUR_VERSION)
+	fetch "$version" || die "Couldn't download $(image "$version")."
+	extract "$version"
+	ok "Settings and Spur $version restored"
+
+	rm -f "$SPUR_DIR/data/app/database.sqlite"{,-wal,-shm}
+	install -m 640 -o 10001 -g 10001 "$dir/app.sqlite" "$SPUR_DIR/data/app/database.sqlite"
+	ok "App database restored"
+
+	compose up -d clickhouse >/dev/null 2>&1
+	wait_healthy clickhouse || die "ClickHouse didn't start."
+	install -m 640 -o 101 -g 101 "$dir/clickhouse.zip" "$SPUR_DIR/backups/clickhouse/$name.zip"
+	clickhouse_query "DROP DATABASE IF EXISTS spur SYNC"
+	clickhouse_query "RESTORE DATABASE spur FROM File('/backups/$name.zip')" >/dev/null ||
+		die "ClickHouse couldn't restore its backup."
+	rm -f "$SPUR_DIR/backups/clickhouse/$name.zip"
+	ok "Analytics restored"
+
+	compose up -d --remove-orphans >/dev/null 2>&1 || die "Spur didn't start. Its logs: spur logs"
+	wait_healthy app ingest || die "Spur didn't become healthy. Its logs: spur logs"
+	ok "All services healthy"
+	echo
+}
+
+cmd_logs() {
+	require_install
+	compose logs -f --tail=200 "$@"
+}
+
+cmd_restart() {
+	require_install
+	if (($#)); then
+		compose restart "$@"
+	else
+		compose up -d --remove-orphans
+		compose restart "${RUNTIME[@]}" caddy
+	fi
+	wait_healthy app ingest || die "Spur didn't become healthy. Its logs: spur logs"
+	ok "Spur is running."
+}
+
+cmd_start() {
+	require_install
+	compose up -d --remove-orphans
+	wait_healthy app ingest || die "Spur didn't become healthy. Its logs: spur logs"
+	ok "Spur is running."
+}
+
+cmd_stop() {
+	require_install
+	compose stop
+	ok "Spur is stopped. Start it again with: spur start"
+}
+
+cmd_setup_code() {
+	require_install
+	local code
+	code=$(env_get SETUP_CODE)
+	echo
+	say "→ ${BOLD}https://$(env_get SPUR_DOMAIN)/setup${RESET}"
+	say "Setup code: ${BOLD}${code:-none}${RESET}"
+	echo
+}
+
+cmd_console() {
+	require_install
+	(($#)) || set -- list
+	local tty=()
+	[[ -t 0 && -t 1 ]] || tty=(-T)
+	compose exec "${tty[@]}" app spur "$@"
+}
+
+cmd_doctor() {
+	require_install
+	local domain problems=0
+	domain=$(env_get SPUR_DOMAIN)
+	echo
+	say "${BOLD}Checking Spur on $domain${RESET}"
+	echo
+
+	for service in clickhouse app ingest worker scheduler caddy; do
+		local s
+		s=$(state "$service")
+		if [[ $s =~ ^(healthy|running)$ ]]; then ok "$service is $s"; else
+			bad "$service is $s - see: spur logs $service"
+			problems=$((problems + 1))
+		fi
+	done
+
+	if [[ $(state migrate) == exited ]] && [[ $(docker inspect -f '{{.State.ExitCode}}' "$(compose ps -aq migrate | head -n1)") != 0 ]]; then
+		bad "The last migration failed - see: spur logs migrate"
+		problems=$((problems + 1))
+	fi
+
+	local resolved
+	resolved=$({ getent ahosts "$domain" 2>/dev/null || true; } | awk '{print $1}' | sort -u | tr '\n' ' ')
+	if [[ -z $resolved ]]; then
+		bad "$domain doesn't resolve. Point an A record at this server."
+		problems=$((problems + 1))
+	elif points_here "$resolved"; then
+		ok "$domain points at this server"
+	else
+		warn "$domain points at $resolved, which isn't this server (fine behind a proxy you set up)"
+	fi
+
+	if [[ $(https_state "$domain") == healthy ]]; then
+		ok "HTTPS answers with a valid certificate$(cert_expiry "$domain")"
+	else
+		bad "HTTPS doesn't answer - see: spur logs caddy"
+		problems=$((problems + 1))
+	fi
+
+	local free
+	free=$(df -P "$SPUR_DIR" | awk 'NR==2 {print 100 - $5}')
+	if ((free < 10)); then
+		bad "Only $free% disk left on $SPUR_DIR"
+		problems=$((problems + 1))
+	else ok "$free% disk free"; fi
+
+	local wal
+	wal=$({ find "$SPUR_DIR/data/app/wal" -type f 2>/dev/null || true; } | wc -l | tr -d ' ')
+	if ((wal > 0)); then
+		warn "$wal event batches wait on disk for ClickHouse; they go in once it accepts them"
+	else ok "No events waiting for ClickHouse"; fi
+
+	if ls "$SPUR_DIR"/data/app/geoip/*.mmdb >/dev/null 2>&1; then ok "Countries and cities resolve (DB-IP Lite)"; else
+		warn "No GeoIP database yet; it downloads on the ingest's first start"
+	fi
+
+	if [[ $(timedatectl show -p NTPSynchronized --value 2>/dev/null) == no ]]; then
+		warn "The clock isn't synchronized; sessions and hours may drift. Turn on NTP: timedatectl set-ntp true"
+	fi
+
+	if [[ $(env_get MAIL_MAILER) =~ ^(|log)$ ]]; then
+		warn "Email is off: invitations show a link to copy, and passwords reset with: spur console user:password EMAIL"
+	else ok "Email goes out through $(env_get MAIL_MAILER)"; fi
+
+	local newest
+	newest=$(last_backup)
+	if [[ $newest == Never || $newest == *days* && ${newest%% *} -gt 7 ]]; then
+		warn "Last backup: $newest. Run: spur backup"
+	else ok "Last backup: $newest"; fi
+
+	echo
+	if ((problems)); then
+		say "${RED}$problems problem(s) found.${RESET}"
+		echo
+		return 1
+	fi
+	say "${GREEN}Everything looks fine.${RESET}"
+	echo
+}
+
+points_here() {
+	local mine
+	mine=$(hostname -I 2>/dev/null || true)
+	mine+=" $(curl -fsS -m 3 https://api.ipify.org 2>/dev/null || true)"
+	local ip
+	for ip in $1; do
+		[[ " $mine " == *" $ip "* ]] && return 0
+	done
+	return 1
+}
+
+cert_expiry() {
+	command -v openssl >/dev/null || return 0
+	local end
+	end=$(openssl s_client -connect "127.0.0.1:$(https_port)" -servername "$1" </dev/null 2>/dev/null |
+		openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2) || true
+	[[ -n $end ]] && printf ' until %s' "$(date -d "$end" +%Y-%m-%d 2>/dev/null || echo "$end")"
+}
+
+cmd_version() {
+	require_install
+	say "Spur $(env_get SPUR_VERSION)"
+}
+
+cmd_help() {
+	cat <<EOF
+
+  ${BOLD}spur${RESET} - look after Spur on this server
+
+  ${BOLD}Every day${RESET}
+    status              What runs, how much it counts, whether an update waits
+    logs [service]      Follow the logs (app, ingest, worker, scheduler, clickhouse, caddy, migrate)
+    doctor              Check DNS, HTTPS, disk, email, backups and every service
+
+  ${BOLD}Changes${RESET}
+    update [version]    Back up, then move to the latest (or the given) version
+    backup [--prune]    Back up settings, accounts and analytics to $SPUR_DIR/backups
+    restore [name]      List backups, or go back to one (version, settings and data)
+
+  ${BOLD}Running${RESET}
+    start | stop | restart [service]
+    setup-code          Show the setup address and code for the first account
+    console <command>   Run an app command, e.g. spur console user:password you@shop.com
+    version
+
+EOF
+}
+
+COMMAND=${1:-help}
+shift || true
+case $COMMAND in
+status | update | backup | restore | logs | restart | start | stop | doctor | console | version | help) "cmd_$COMMAND" "$@" ;;
+setup-code) cmd_setup_code "$@" ;;
+-h | --help) cmd_help ;;
+*)
+	cmd_help
+	die "Unknown command: $COMMAND"
+	;;
+esac

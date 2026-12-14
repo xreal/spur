@@ -1,0 +1,6 @@
+<!-- BACKUP ... TO File('/backups/<name>.zip') writes only below these paths; mount a volume there. -->
+<clickhouse>
+    <backups>
+        <allowed_path>/backups/</allowed_path>
+    </backups>
+</clickhouse>

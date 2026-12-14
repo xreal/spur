@@ -1,0 +1,24 @@
+// Build and deploy from the repository root: npm run site:deploy
+{
+    "name": "spur-site",
+    "main": "worker.js",
+    "compatibility_date": "2026-07-01",
+    "assets": {
+        "directory": "dist/public",
+        "binding": "ASSETS",
+        "run_worker_first": ["/", "/demo"],
+    },
+    "vars": {
+        "APP_NAME": "Spur",
+        "HOST": "spur.ws",
+        "INSTALLER_HOST": "get.spur.ws",
+        "INSTALLER_URL": "https://github.com/xreal/spur/releases/latest/download/install.sh",
+        "REPOSITORY": "https://github.com/xreal/spur",
+    },
+    "routes": [
+        { "pattern": "spur.ws", "custom_domain": true },
+        { "pattern": "www.spur.ws", "custom_domain": true },
+        { "pattern": "get.spur.ws", "custom_domain": true },
+    ],
+    "observability": { "enabled": true },
+}

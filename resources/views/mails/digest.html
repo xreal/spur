@@ -1,0 +1,17 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>{{.Site}}: your week</h1>
+<p>{{.Week}}. {{.Health}}</p>
+{{template "mail::table" (render "figures" .)}}
+{{template "mail::button" (dict "Label" "Open the overview" "URL" .URL)}}
+{{end}}
+
+{{define "figures"}}
+<table>
+<tr><th align="left">Figure</th><th align="right">This week</th><th align="right">vs. week before</th></tr>
+{{range .Figures}}<tr><td>{{.Label}}</td><td align="right">{{.Value}}</td><td align="right">{{.Change}}</td></tr>{{end}}
+</table>
+{{end}}
+
+{{define "subcopy"}}You get this summary every Monday because it is an alert channel of {{.Site}} with the weekly digest on. An admin of the site can turn it off under Alerts.{{end}}

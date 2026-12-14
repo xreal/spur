@@ -1,0 +1,25 @@
+services:
+    clickhouse:
+        image: clickhouse/clickhouse-server:26.8
+        environment:
+            CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-local}
+        ports:
+            - '127.0.0.1:9000:9000'
+            - '127.0.0.1:8123:8123'
+        ulimits:
+            nofile: { soft: 262144, hard: 262144 }
+        volumes:
+            # Mount single files: mounting config.d whole would hide the image's own listen settings.
+            - ./clickhouse/config.d/low-memory.xml:/etc/clickhouse-server/config.d/low-memory.xml:ro
+            - ./clickhouse/config.d/z_log_disable.xml:/etc/clickhouse-server/config.d/z_log_disable.xml:ro
+            - ./clickhouse/config.d/query_log_ttl.xml:/etc/clickhouse-server/config.d/query_log_ttl.xml:ro
+            - ./clickhouse/users.d/low-memory.xml:/etc/clickhouse-server/users.d/low-memory.xml:ro
+            - clickhouse-data:/var/lib/clickhouse
+        healthcheck:
+            test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8123/ping']
+            interval: 5s
+            timeout: 3s
+            retries: 20
+
+volumes:
+    clickhouse-data:
