@@ -109,6 +109,7 @@ func TestTheDeviceFilterComesFromTheLink(t *testing.T) {
 
 func TestTrackingTellsWhetherOrdersArrive(t *testing.T) {
 	client := tests.New(t)
+	client.FreezeSecond()
 	services.From(client.Context()).Analytics = &fakeAnalytics{}
 	member, _ := memberOfSecondSite(t, client)
 	now := date.Now(client.Context())

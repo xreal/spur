@@ -106,6 +106,7 @@ func TestTheAPISpeaksSnakeCaseAndChecksItsInputs(t *testing.T) {
 
 func TestEachKeyHasItsOwnRateLimit(t *testing.T) {
 	client := tests.New(t)
+	client.FreezeSecond() // a slow machine must not see the minute refill while it sends 600 requests
 	_, user := memberOfSecondSite(t, client)
 	busy := client.WithToken(apiKeyOf(t, client, user))
 	quiet := client.WithToken(apiKeyOf(t, client, user))

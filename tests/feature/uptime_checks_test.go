@@ -42,7 +42,7 @@ func newShop(t *testing.T) *shop {
 
 func checking(t *testing.T) (*laraveltest.Client, *fakeAnalytics) {
 	client := tests.New(t)
-	client.Freeze()
+	client.FreezeSecond()
 	fake := &fakeAnalytics{}
 	services.From(client.Context()).Analytics = fake
 	services.From(client.Context()).Uptime = uptime.NewProber(uptime.Options{
