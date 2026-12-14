@@ -20,6 +20,7 @@ jobs:
                 env: { CLICKHOUSE_PASSWORD: local }
                 ports: ['9000:9000']
         env:
+            DATABASE_URL: sqlite:storage/database.sqlite # CI has no .env
             SPUR_TEST_CLICKHOUSE_URL: clickhouse://default:local@127.0.0.1:9000/default
         steps:
             - uses: actions/checkout@v5
