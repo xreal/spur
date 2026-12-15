@@ -1,0 +1,26 @@
+{
+    "name": "spur/shopware-connect",
+    "description": "Sends orders, cancellations and refunds to Spur as plain figures, never a customer.",
+    "version": "1.0.0",
+    "type": "shopware-platform-plugin",
+    "license": "proprietary",
+    "autoload": {
+        "psr-4": {
+            "Spur\\Connect\\": "src/"
+        }
+    },
+    "extra": {
+        "shopware-plugin-class": "Spur\\Connect\\SpurConnect",
+        "label": {
+            "en-GB": "Spur Connect",
+            "de-DE": "Spur Connect"
+        },
+        "description": {
+            "en-GB": "Sends orders, cancellations and refunds to Spur as plain figures, never a customer.",
+            "de-DE": "Sendet Bestellungen, Stornos und Erstattungen als reine Zahlen an Spur, nie Kundendaten."
+        }
+    },
+    "require": {
+        "shopware/core": ">=6.5.0 <6.8.0"
+    }
+}

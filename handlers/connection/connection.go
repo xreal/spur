@@ -1,6 +1,6 @@
 // Package connection walks a site's team through connecting the shop: the
-// tracker on its pages, a live check that its events arrive and, if the
-// shop runs on OrbCart, its signed orders. A new site opens here, and the
+// tracker on its pages, a live check that its events arrive and its signed
+// orders, whichever system the shop runs on. A new site opens here, and the
 // page stays reachable for a new storefront or a reinstall.
 package connection
 
@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"html"
 
-	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/urls"
@@ -20,13 +19,18 @@ import (
 	"app/models"
 	"app/pkg/brand"
 	"app/services"
+	"app/webhooks/shopify"
 )
 
-// OrbCart is the order webhook as OrbCart's settings ask for it: the URL
-// it posts to, and the JWKS its signatures are verified against.
-type OrbCart struct {
-	URL  string  `json:"url"`
-	JWKS *string `json:"jwks"`
+// Shop is how one shop system sends the site its orders.
+type Shop struct {
+	URL       string `json:"url"`
+	Connected bool   `json:"connected"`
+	// JWKS is the key set OrbCart's signatures are verified against.
+	JWKS *string `json:"jwks,omitempty"`
+	// Secret signs the messages of a shop that has no secret of its own. Only
+	// admins see it, who set up the sending end.
+	Secret string `json:"secret,omitempty"`
 }
 
 // Show renders the checklist. Whether events arrive loads deferred, so the
@@ -38,12 +42,11 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	jwks, err := orbcartJWKS(r, site.ID)
+	shops, err := shopsOf(r, site, scope.Manages())
 	if err != nil {
 		return web.Fail(err)
 	}
 	ingest := services.From(r).IngestURL
-	webhook := urls.To(r, "/webhooks/orbcart/"+site.PublicKey)
 	clickhouse := services.From(r).Analytics
 	today := scope.LastDays(1)
 
@@ -51,8 +54,9 @@ func Show(r *web.Request) *web.Response {
 		"domain":        site.Domain,
 		"snippet":       Snippet(ingest, site.PublicKey),
 		"storefrontEnv": variable("URL", ingest) + "\n" + variable("SITE", site.PublicKey),
-		"orbcartEnv":    variable("WEBHOOK_URL", webhook),
-		"orbcart":       OrbCart{URL: webhook, JWKS: jwks},
+		"orbcartEnv":    variable("WEBHOOK_URL", shops[models.OrbCart].URL),
+		"shops":         shops,
+		"shopifyApp":    shopify.AppConfig(shops[models.Shopify].URL),
 		"tracking": inertia.Defer(func(ctx context.Context) (analytics.Tracking, error) {
 			return clickhouse.Tracking(ctx, scope.Site.ID, today)
 		}, "tracking").Rescue(),
@@ -75,14 +79,26 @@ func variable(name, value string) string {
 	return brand.EnvPrefix + name + "=" + value
 }
 
-func orbcartJWKS(ctx context.Context, siteID int64) (*string, error) {
-	found, err := db.Table("webhook_endpoints").
-		WhereEq("site_id", siteID).
-		WhereEq("provider", "orbcart").
-		Pluck[*string](ctx, "jwks_url")
-	if err != nil || len(found) == 0 {
+// shopsOf lists every shop system with the site's connection to it, if any.
+func shopsOf(ctx context.Context, site models.Site, manages bool) (map[models.ShopSystem]Shop, error) {
+	endpoints, err := model.Query[models.WebhookEndpoint]().WhereEq("site_id", site.ID).Get(ctx)
+	if err != nil {
 		return nil, err
 	}
 
-	return found[0], nil
+	shops := make(map[models.ShopSystem]Shop, len(models.ShopSystems))
+	for _, system := range models.ShopSystems {
+		shops[system] = Shop{URL: urls.To(ctx, system.WebhookPath(site.PublicKey))}
+	}
+	for _, endpoint := range endpoints {
+		shop := shops[endpoint.Provider]
+		shop.Connected, shop.JWKS = true, endpoint.JWKSURL
+		// Shopify made its secret, so the merchant finds it there.
+		if manages && endpoint.Secret != nil && endpoint.Provider != models.Shopify {
+			shop.Secret = endpoint.Secret.Value
+		}
+		shops[endpoint.Provider] = shop
+	}
+
+	return shops, nil
 }

@@ -22,7 +22,7 @@ func TestTheConnectPageShowsHowTheMembersShopConnects(t *testing.T) {
 		AssertProp("snippet", `<script defer src="https://in.mine.test/s.js" data-site="mine"></script>`).
 		AssertProp("storefrontEnv", "SPUR_URL=https://in.mine.test\nSPUR_SITE=mine").
 		AssertProp("orbcartEnv", "SPUR_WEBHOOK_URL=http://example.com/webhooks/orbcart/mine").
-		AssertProp("orbcart", map[string]any{"url": "http://example.com/webhooks/orbcart/mine", "jwks": nil}).
+		AssertProp("shops.orbcart", map[string]any{"url": "http://example.com/webhooks/orbcart/mine", "connected": false}).
 		AssertDeferredIn("tracking", "tracking").
 		AssertDeferredIn("arrival", "arrival")
 
