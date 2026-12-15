@@ -81,17 +81,17 @@ export default function SourceList({
         ? [visits, converted, revenue]
         : [
               visits,
-              { label: 'Bounce', value: (r: Source) => rate(bounceRate(r.visits)) },
+              { label: 'Bounce', value: (r: Source) => rate(bounceRate(r.visits)), needs: 'half' as const },
               {
                   label: 'Avg. time',
                   value: (r: Source) => {
                       const millis = perVisit(r.visits.engagedMillis, r.visits);
                       return millis === null ? '–' : duration(millis / 1000);
                   },
-                  wide: true,
+                  needs: 'full' as const,
               },
               converted,
-              { label: 'Orders', value: (r: Source) => number(r.orders), wide: true },
+              { label: 'Orders', value: (r: Source) => number(r.orders), needs: 'full' as const },
               revenue,
               {
                   label: 'Per visit',
@@ -99,7 +99,7 @@ export default function SourceList({
                       const value = perVisit(r.revenue, r.visits);
                       return value === null ? '–' : money(Math.round(value));
                   },
-                  wide: true,
+                  needs: 'full' as const,
               },
           ];
 

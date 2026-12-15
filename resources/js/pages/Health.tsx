@@ -1,5 +1,5 @@
 import { Deferred, Head, router, usePage, usePoll } from '@inertiajs/react';
-import { Plus, RotateCw } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { adminLayout } from '@/admin/AdminShell';
 import {
@@ -21,6 +21,7 @@ import Loads from '@/admin/Loads';
 import { isCurrent, screenUrl, useScope, type AdminProps } from '@/admin/scope';
 import PageHeading from '@/components/PageHeading';
 import Panel from '@/components/Panel';
+import Retry from '@/components/Retry';
 import MonitorForm from '@/health/MonitorForm';
 import Tracking from '@/health/Tracking';
 import { ResponseTimes, VitalsByDay } from '@/health/Trends';
@@ -75,7 +76,7 @@ export default function Health(props: Props) {
             aside={
                 <>
                     {aside}
-                    {monitors.length < maxMonitors && (
+                    {monitors.length > 0 && monitors.length < maxMonitors && (
                         <button className="control" onClick={() => setEditing(null)}>
                             <Plus />
                             Add monitor
@@ -102,7 +103,7 @@ export default function Health(props: Props) {
     const conversion = vitalsFor(speed);
 
     return (
-        <main className="content health">
+        <main className="content">
             <Head title={'Health · ' + site.name} />
             <PageHeading
                 report={scope}
@@ -113,14 +114,9 @@ export default function Health(props: Props) {
                 fallback={() => uptimePanel()}
                 rescue={({ reloading }) =>
                     uptimePanel(
-                        <button
-                            className="control"
-                            disabled={reloading}
-                            onClick={() => router.reload({ only: ['uptime'] })}
-                        >
-                            <RotateCw />
+                        <Retry prop="uptime" busy={reloading}>
                             History failed, try again
-                        </button>,
+                        </Retry>,
                     )
                 }
             >
@@ -134,7 +130,7 @@ export default function Health(props: Props) {
             />
             <Panel
                 title="Web vitals"
-                className="vitals"
+
                 aside={
                     <>
                         {summary && <Assessment vitals={summary.current} />}
@@ -199,7 +195,7 @@ function Section({
 }) {
     const waiting = (
         <VitalsSection id={id} title={title}>
-            <p className="vitals-lead" role="status">
+            <p className="panel-lead" role="status">
                 Loading…
             </p>
         </VitalsSection>
@@ -210,16 +206,10 @@ function Section({
             fallback={waiting}
             rescue={({ reloading }) => (
                 <VitalsSection id={id} title={title}>
-                    <p className="vitals-lead" role="alert">
-                        Could not be loaded.{' '}
-                        <button
-                            className="inline-action"
-                            disabled={reloading}
-                            onClick={() => router.reload({ only: [prop] })}
-                        >
-                            Try again
-                        </button>
+                    <p className="panel-lead" role="alert">
+                        Could not be loaded.
                     </p>
+                    <Retry prop={prop} busy={reloading} />
                 </VitalsSection>
             )}
         >
@@ -227,6 +217,8 @@ function Section({
         </Deferred>
     );
 }
+
+const allUp = (pages: number) => (pages === 2 ? 'Both pages are up' : 'All ' + pages + ' pages are up');
 
 function HealthSummary({ monitors, incidents, now }: { monitors: Monitor[]; incidents: Incident[]; now: number }) {
     const watched = monitors.filter((m) => m.enabled);
@@ -249,7 +241,7 @@ function HealthSummary({ monitors, incidents, now }: { monitors: Monitor[]; inci
             {pending ? (
                 'Waiting for the first checks'
             ) : (
-                <strong>{watched.length === 1 ? 'The page is up' : 'All ' + watched.length + ' pages are up'}</strong>
+                <strong>{watched.length === 1 ? 'The page is up' : allUp(watched.length)}</strong>
             )}
             {expiring.length > 0 && <>, but a certificate expires soon</>}.
         </>

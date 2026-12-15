@@ -10,12 +10,7 @@ export default function Setup({ asksForCode }: { asksForCode: boolean }) {
             title="Set up your account"
             intro="You are the first person here, so you become the admin of your team. Add your shops next."
         >
-            <Form
-                action="/setup"
-                method="post"
-                resetOnError={['password', 'password_confirmation']}
-                className="card-form"
-            >
+            <Form action="/setup" method="post" resetOnError={['password', 'password_confirmation']} className="form">
                 {({ errors, processing }) => (
                     <>
                         {asksForCode && (

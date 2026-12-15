@@ -17,7 +17,6 @@ export default function DatasetPanel({ siteId, summary, manages, maxRows, childr
     return (
         <Panel
             title={about.title}
-            className="dataset"
             aside={
                 <a className="control" href={sample} download={summary.kind + '.csv'}>
                     <Download />
@@ -25,17 +24,19 @@ export default function DatasetPanel({ siteId, summary, manages, maxRows, childr
                 </a>
             }
         >
-            <div className="dataset-about">
-                <p className="dataset-held">{held(summary)}</p>
+            <div className="dataset">
+                <p>
+                    <strong>{held(summary)}</strong>
+                </p>
                 <p>{about.unlocks}</p>
-                <p className="dataset-columns">
+                <p>
                     Columns{' '}
                     {summary.columns.map((column, i) => (
-                        <code key={column} data-optional={i >= about.required || undefined}>
+                        <code key={column} className="dataset-column" data-optional={i >= about.required || undefined}>
                             {column}
                         </code>
                     ))}
-                    <span>, the dimmed ones optional.</span>
+                    {summary.columns.length > about.required && 'The dimmed ones are optional.'}
                 </p>
                 {children}
             </div>
@@ -61,7 +62,7 @@ function held(summary: Summary) {
 
 function ImportForm({ action, kind, maxRows }: { action: string; kind: Summary['kind']; maxRows: number }) {
     return (
-        <Form action={action} method="post" options={{ preserveScroll: true }} resetOnSuccess className="dataset-form">
+        <Form action={action} method="post" options={{ preserveScroll: true }} resetOnSuccess className="form">
             {({ errors, processing }) => (
                 <>
                     <div className="field-row">
@@ -99,9 +100,9 @@ function ImportForm({ action, kind, maxRows }: { action: string; kind: Summary['
 
 function ClearForm({ action, first, last }: { action: string; first: string; last: string }) {
     return (
-        <details className="dataset-clear">
+        <details className="disclosure dataset-clear">
             <summary>Remove rows</summary>
-            <Form action={action} method="delete" options={{ preserveScroll: true }} className="dataset-form">
+            <Form action={action} method="delete" options={{ preserveScroll: true }} className="form">
                 {({ errors, processing }) => (
                     <>
                         <div className="field-row">

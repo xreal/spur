@@ -6,7 +6,7 @@
 .board-grid {
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
-    gap: 16px;
+    gap: var(--stack);
 }
 .widget {
     display: flex;
@@ -53,11 +53,11 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    font-size: 13px;
+    font-size: var(--text-sm);
 }
 .board-toolbar p span {
     color: var(--muted);
-    font-size: 12.5px;
+    font-size: var(--text-xs);
 }
 .board-toolbar .actions {
     flex-wrap: wrap;
@@ -65,7 +65,7 @@
 .customizing {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: var(--stack);
 }
 .customizing .widget {
     display: flex;
@@ -98,8 +98,8 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 13px;
-    font-weight: 500;
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-medium);
 }
 .widget-preview {
     min-width: 0;
@@ -111,85 +111,18 @@
     place-items: center;
 }
 
-/* Boards of the team's own: the list, the editor's name field and errors, and the figures of a query widget. */
-.board-list {
-    display: grid;
-}
-.board-list li + li {
-    border-block-start: 1px solid var(--line);
-}
-.board-list a {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 48px;
-    padding: 8px 16px;
-}
-.board-list a svg {
-    inline-size: 16px;
-    block-size: 16px;
-    color: var(--muted);
-}
-.board-list strong {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-weight: 560;
-}
-.board-list span {
-    color: var(--muted);
-    font-size: 12.5px;
-}
-@media (hover: hover) and (pointer: fine) {
-    .board-list a:hover {
-        background: var(--hover);
-    }
-}
-.new-board {
-    display: flex;
-    align-items: end;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 14px 16px 16px;
-    border-block-start: 1px solid var(--line);
-}
-.new-board .field {
-    flex: 1 1 220px;
-    max-inline-size: 360px;
-}
-.board-list-note {
-    padding: 12px 16px;
-    border-block-start: 1px solid var(--line);
-    color: var(--muted);
-    font-size: 12.5px;
-}
+/* The editor's name field, and what it says about the board beside it. */
 .board-name {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    gap: 6px 16px;
+    display: grid;
+    gap: 6px;
     min-width: 0;
 }
 .board-name .field {
-    flex: 0 1 280px;
+    max-inline-size: 280px;
 }
 .board-name > span {
-    padding-block-end: 9px;
     color: var(--muted);
-    font-size: 12.5px;
-}
-.board-error,
-.widget-error {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--negative);
-    font-size: 12.5px;
-}
-.widget-error {
-    padding-inline: 4px;
+    font-size: var(--text-xs);
 }
 .widget-stub .panel-message {
     justify-content: center;
@@ -198,81 +131,27 @@
 .kpi {
     display: grid;
     gap: 3px;
-    padding: 14px 16px 16px;
+    padding: 14px var(--inset) 16px;
 }
 .kpi .stat-value {
-    font-size: 26px;
+    font-size: var(--text-2xl);
 }
-.query-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin: 6px 0 10px;
-    font-size: 13px;
+/* One field and its button on a line; an error below the field leaves the button where it was. */
+.new-board {
+    grid-template-columns: minmax(0, 320px) auto;
+    justify-content: start;
+    align-items: start;
+    gap: 8px;
 }
-.query-table :is(th, td) {
-    padding: 6px 16px;
-    text-align: end;
-    font-weight: 400;
-    white-space: nowrap;
+.new-board > .control {
+    margin-block-start: 26px;
 }
-.query-table thead th {
-    color: var(--muted);
-    font-size: 12px;
-}
-.query-table tbody th {
-    width: 100%;
-    max-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    text-align: start;
-    color: var(--secondary);
-}
-.query-table tbody tr + tr :is(th, td) {
+.rows + .new-board,
+.panel-message + .new-board {
     border-block-start: 1px solid var(--line);
 }
 
-/* The widget editor: one column of pickers, each appearing only when the choice before it allows it. */
-.board-dialog {
-    position: fixed;
-    inset-block-start: 50%;
-    inset-inline-start: 50%;
-    translate: -50% -50%;
-    z-index: 6;
-    inline-size: min(520px, calc(100vw - 24px));
-    max-block-size: calc(100dvh - 24px);
-    overscroll-behavior: contain;
-}
-.board-dialog > header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 10px 10px 0 18px;
-}
-.board-dialog h2 {
-    font-size: 15px;
-}
-.widget-form {
-    display: grid;
-    gap: 14px;
-    padding: 12px 18px 18px;
-}
-.widget-form .segmented {
-    justify-self: start;
-    flex-wrap: wrap;
-}
-.widget-form footer {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: end;
-    gap: 8px;
-    padding-block-start: 4px;
-}
-.widget-form-reason {
-    margin-inline-end: auto;
-    color: var(--muted);
-    font-size: 12px;
-}
+/* The widget editor: a funnel's steps, each with its place and the way out. */
 .funnel-steps {
     display: grid;
     gap: 6px;
@@ -285,7 +164,7 @@
 }
 .funnel-steps li > span {
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--text-xs);
     text-align: center;
 }
 .add-step {
@@ -314,13 +193,13 @@
 .saved-views .option:hover {
     background: var(--hover);
 }
-.views-empty,
+.saved-views > p,
 .views-form label {
     color: var(--muted);
-    font-size: 12.5px;
+    font-size: var(--text-xs);
     text-wrap: pretty;
 }
-.views-empty {
+.saved-views > p {
     padding: 2px 10px 8px;
 }
 .views-form {
@@ -335,10 +214,6 @@
     justify-content: flex-start;
     min-width: 0;
     text-align: start;
-}
-.views-error {
-    color: var(--negative);
-    font-size: 12.5px;
 }
 @media (width < 768px) {
     .views-label {

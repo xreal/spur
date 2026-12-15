@@ -3,9 +3,14 @@ import { Send, UserPlus, X } from 'lucide-react';
 import { useState } from 'react';
 import { adminLayout } from '@/admin/AdminShell';
 import type { AdminProps } from '@/admin/scope';
+import ConfirmDelete from '@/components/ConfirmDelete';
 import CopyButton from '@/components/CopyButton';
 import Field from '@/components/Field';
+import Notice from '@/components/Notice';
+import PageHeading from '@/components/PageHeading';
 import Panel, { PanelMessage } from '@/components/Panel';
+import Row from '@/components/Row';
+import { formatDate } from '@/lib/format';
 
 type Role = 'admin' | 'member';
 type Member = { id: number; name: string; email: string; role: Role };
@@ -34,32 +39,28 @@ const roles: Record<Role, { label: string; hint: string }> = {
     member: { label: 'Member', hint: 'Sees every site of the team.' },
 };
 
-const day = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
-
 export default function Team({ site, manages, team, members, you, invitations, sendsEmail, status, errors }: Props) {
     const admins = members.filter((member) => member.role === 'admin').length;
     return (
-        <main className="content team">
+        <main className="content narrow">
             <Head title={'Team · ' + site.name} />
-            <div className="page-heading">
-                <p className="summary">
-                    <strong>{team}</strong> ·{' '}
-                    {members.length === 1 ? 'one member, who sees' : members.length + ' members, who see'} all of its
-                    sites.
-                </p>
-            </div>
-            {status && (
-                <p className="settings-status" role="status">
-                    {status}
-                </p>
-            )}
-            <Panel title="Members" className="members">
+            <PageHeading
+                summary={
+                    <>
+                        <strong>{team}</strong> ·{' '}
+                        {members.length === 1 ? 'one member, who sees' : members.length + ' members, who see'} all of
+                        its sites.
+                    </>
+                }
+            />
+            <Notice>{status}</Notice>
+            <Panel title="Members">
                 {(errors.role || errors.member) && (
-                    <p className="team-error" role="alert">
+                    <p className="error" role="alert">
                         {errors.role ?? errors.member}
                     </p>
                 )}
-                <ul className="people">
+                <ul className="rows">
                     {members.map((member) => (
                         <MemberRow
                             key={member.id}
@@ -73,22 +74,22 @@ export default function Team({ site, manages, team, members, you, invitations, s
             </Panel>
             {manages && invitations && (
                 <>
-                    <Panel title="Invite someone" className="invite">
+                    <Panel title="Invite someone">
                         <Form
                             action={`/admin/${site.id}/invitations`}
                             method="post"
                             options={{ preserveScroll: true }}
                             resetOnSuccess
-                            className="settings-form"
+                            className="form"
                         >
                             {({ errors, processing }) => (
                                 <InviteFields errors={errors} processing={processing} sendsEmail={sendsEmail ?? true} />
                             )}
                         </Form>
                     </Panel>
-                    <Panel title="Open invitations" className="invitations">
+                    <Panel title="Open invitations">
                         {invitations.length ? (
-                            <ul className="people">
+                            <ul className="rows">
                                 {invitations.map((invitation) => (
                                     <InvitationRow
                                         key={invitation.id}
@@ -170,95 +171,97 @@ function MemberRow({
     /** Only admins change roles and remove members. */
     url?: string;
 }) {
-    const [removing, setRemoving] = useState(false);
     const visit = { preserveScroll: true };
     return (
-        <li className="person">
-            <div className="person-name">
-                <strong>
+        <Row
+            title={
+                <>
                     {member.name}
-                    {you && <span className="you"> · you</span>}
-                </strong>
-                <span>{member.email}</span>
-            </div>
-            {url ? (
-                <div className="actions">
-                    <select
-                        className="control"
-                        aria-label={'Role of ' + member.name}
-                        value={member.role}
-                        disabled={lastAdmin}
-                        title={lastAdmin ? 'The team’s only admin stays an admin.' : undefined}
-                        onChange={(event) => router.put(url, { role: event.target.value }, visit)}
-                    >
-                        {Object.entries(roles).map(([value, { label }]) => (
-                            <option key={value} value={value}>
-                                {label}
-                            </option>
-                        ))}
-                    </select>
-                    {removing ? (
-                        <span className="confirm-delete" role="group" aria-label={'Remove ' + member.name + '?'}>
-                            <button type="button" className="control danger" onClick={() => router.delete(url, visit)}>
-                                {you ? 'Leave team' : 'Remove'}
-                            </button>
-                            <button type="button" className="control" onClick={() => setRemoving(false)}>
-                                Keep
-                            </button>
-                        </span>
-                    ) : (
-                        <button
-                            type="button"
-                            className="icon"
-                            aria-label={you ? 'Leave the team' : 'Remove ' + member.name}
-                            title={lastAdmin ? 'The team’s only admin can’t leave.' : you ? 'Leave team' : 'Remove'}
+                    {you && <small> · you</small>}
+                </>
+            }
+            detail={member.email}
+            actions={
+                url ? (
+                    <>
+                        <select
+                            className="control"
+                            aria-label={'Role of ' + member.name}
+                            value={member.role}
                             disabled={lastAdmin}
-                            onClick={() => setRemoving(true)}
+                            title={lastAdmin ? 'The team’s only admin stays an admin.' : undefined}
+                            onChange={(event) => router.put(url, { role: event.target.value }, visit)}
                         >
-                            <X />
-                        </button>
-                    )}
-                </div>
-            ) : (
-                <span className="person-role">{roles[member.role].label}</span>
-            )}
-        </li>
+                            {Object.entries(roles).map(([value, { label }]) => (
+                                <option key={value} value={value}>
+                                    {label}
+                                </option>
+                            ))}
+                        </select>
+                        <ConfirmDelete
+                            question={'Remove ' + member.name + '?'}
+                            action={you ? 'Leave team' : 'Remove'}
+                            onConfirm={() => router.delete(url, visit)}
+                        >
+                            {(ask) => (
+                                <button
+                                    type="button"
+                                    className="icon"
+                                    aria-label={you ? 'Leave the team' : 'Remove ' + member.name}
+                                    title={
+                                        lastAdmin ? 'The team’s only admin can’t leave.' : you ? 'Leave team' : 'Remove'
+                                    }
+                                    disabled={lastAdmin}
+                                    onClick={ask}
+                                >
+                                    <X />
+                                </button>
+                            )}
+                        </ConfirmDelete>
+                    </>
+                ) : (
+                    <span className="row-aside">{roles[member.role].label}</span>
+                )
+            }
+        />
     );
 }
 
 function InvitationRow({ invitation, url, sendsEmail }: { invitation: Invitation; url: string; sendsEmail: boolean }) {
     const visit = { preserveScroll: true };
     return (
-        <li className="person">
-            <div className="person-name">
-                <strong>{invitation.email}</strong>
-                <span>
+        <Row
+            title={invitation.email}
+            detail={
+                <>
                     {roles[invitation.role].label} ·{' '}
                     {invitation.expired ? (
                         <span className="status" data-tone="warning">
                             Expired
                         </span>
                     ) : (
-                        'link works until ' + day.format(Date.parse(invitation.expiresAt))
+                        'link works until ' + formatDate(invitation.expiresAt)
                     )}
-                </span>
-            </div>
-            <div className="actions">
-                <CopyButton text={invitation.link} label="Copy link" />
-                <button type="button" className="control" onClick={() => router.post(url + '/resend', {}, visit)}>
-                    <Send />
-                    {sendsEmail ? 'Send again' : 'Renew'}
-                </button>
-                <button
-                    type="button"
-                    className="icon"
-                    aria-label={'Withdraw the invitation for ' + invitation.email}
-                    title="Withdraw"
-                    onClick={() => router.delete(url, visit)}
-                >
-                    <X />
-                </button>
-            </div>
-        </li>
+                </>
+            }
+            actions={
+                <>
+                    <CopyButton text={invitation.link} label="Copy link" />
+                    <button type="button" className="control" onClick={() => router.post(url + '/resend', {}, visit)}>
+                        <Send />
+                        {sendsEmail ? 'Send again' : 'Renew'}
+                    </button>
+                    <button
+                        type="button"
+                        className="icon"
+                        aria-label={'Withdraw the invitation for ' + invitation.email}
+                        title="Withdraw"
+                        onClick={() => router.delete(url, visit)}
+                    >
+                        <X />
+                    </button>
+                </>
+            }
+        />
     );
 }

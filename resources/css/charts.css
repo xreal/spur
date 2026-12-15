@@ -1,129 +1,22 @@
-/* Panels: one contour per analysis, a quiet header, then the data. */
-.panel-head {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 46px;
-    padding: 0 16px;
-    border-block-end: 1px solid var(--line);
-}
-.panel-head h2 {
-    margin-inline-end: auto;
-}
-.panel-note {
-    color: var(--muted);
-    font-size: 12px;
-}
-.panel-lead {
-    color: var(--muted);
-    font-size: 12.5px;
-    padding: 14px 16px 0;
-    text-wrap: pretty;
-}
-.panel-message {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 20px 16px;
-    color: var(--muted);
-    font-size: 13px;
-    text-wrap: pretty;
-}
-.panel-lead strong {
-    color: var(--ink);
-    font-weight: 560;
-}
-.tabs {
-    position: relative;
-    gap: 18px;
-    overflow-x: auto;
-    scrollbar-width: none;
-}
-.tab {
-    min-height: 46px;
-    font-size: 13px;
-    color: var(--muted);
-    white-space: nowrap;
-}
-.tab[data-active] {
-    color: var(--ink);
-    font-weight: 500;
-}
-.tab-indicator {
-    position: absolute;
-    inset-block-end: -1px;
-    inset-inline-start: 0;
-    height: 2px;
-    border-radius: 2px;
-    width: var(--active-tab-width);
-    translate: var(--active-tab-left);
-    background: var(--ink);
-}
-.tab-panel:focus-visible {
-    outline-offset: -3px;
-}
-@media (prefers-reduced-motion: no-preference) {
-    .tab-indicator {
-        transition:
-            translate var(--quick) var(--ease-out),
-            width var(--quick) var(--ease-out);
-    }
-}
-
 /* Bar list: the bar sits behind the name; figures stay right-aligned in their own columns. */
-/* A statement of the period's sales: figures right-aligned, totals set off by a rule. */
-.sales-breakdown {
-    width: 100%;
-    border-collapse: collapse;
-    margin: 6px 0 10px;
-    font-size: 13px;
-    font-variant-numeric: tabular-nums;
-}
-.sales-breakdown :is(th, td) {
-    padding: 5px 16px;
-    text-align: end;
-    font-weight: 400;
-    white-space: nowrap;
-}
-.sales-breakdown tbody th {
-    width: 100%;
-    text-align: start;
-    color: var(--secondary);
-}
-.sales-breakdown thead,
-.sales-breakdown td + td {
-    color: var(--muted);
-}
-.sales-breakdown thead :is(th, td) {
-    font-size: 12px;
-}
-.sales-breakdown tr[data-total='true'] :is(th, td) {
-    border-block-start: 1px solid var(--line);
-    color: var(--ink);
-    font-weight: 560;
-}
-.sales-breakdown tr[data-total='true'] td + td {
-    color: var(--muted);
-    font-weight: 400;
-}
 
 .bar-list {
     width: 100%;
     border-collapse: separate;
     border-spacing: 0 4px;
-    padding: 6px 12px 10px;
-    font-size: 13px;
+    padding: 6px var(--inset) 10px;
+    font-size: var(--text-sm);
 }
 .bar-list th,
 .bar-list td {
     text-align: end;
-    font-weight: 400;
+    font-weight: var(--font-weight-normal);
     white-space: nowrap;
-    padding-inline: 8px;
+    padding-inline: 12px 0;
 }
 .bar-list thead th {
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--text-xs);
     padding-block: 6px 0;
 }
 /* max-width: 0 lets the name column take what the figures leave instead of widening the table past its panel. */
@@ -131,14 +24,14 @@
     text-align: start;
     width: 100%;
     max-width: 0;
-    padding-inline: 0 8px;
+    padding-inline: 0;
 }
 .bar-list td {
     color: var(--muted);
 }
 .bar-list td[data-strong='true'] {
     color: var(--ink);
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
 }
 .bar-cell {
     position: relative;
@@ -146,7 +39,7 @@
     align-items: center;
     width: 100%;
     min-height: 30px;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     text-align: start;
 }
 .bar-cell .bar {
@@ -170,25 +63,35 @@
 }
 .bar-label small {
     margin-inline-start: 8px;
-    font-size: 12px;
+    font-size: var(--text-xs);
 }
-/* Wide columns step aside before the name gets squeezed. */
+.bar-list-more {
+    padding-inline: var(--inset);
+    padding-block-end: 6px;
+}
+/* Columns step aside before the name gets squeezed. */
 @container (width < 640px) {
-    .bar-list [data-wide='true'] {
+    .bar-list [data-needs='full'] {
+        display: none;
+    }
+}
+@container (width < 400px) {
+    .bar-list [data-needs='half'],
+    .bar-list td .delta:not(:only-child) {
         display: none;
     }
 }
 .code {
-    font-size: 10.5px;
-    font-weight: 600;
+    font-size: var(--text-2xs);
+    font-weight: var(--font-weight-semibold);
     letter-spacing: 0.04em;
     color: var(--secondary);
     background: var(--surface);
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     padding: 1px 4px;
     box-shadow: 0 0 0 1px var(--line);
 }
-/* Flags and source icons sit before a name: in a bar label its gap spaces them, in running text a small margin. */
+/* Flags and source icons sit before the name they belong to. */
 .flag,
 .source-icon {
     display: inline-block;
@@ -196,10 +99,7 @@
     inline-size: 16px;
     block-size: 16px;
     vertical-align: -0.2em;
-    margin-inline-end: 0.4em;
-}
-.bar-label :is(.flag, .source-icon) {
-    margin-inline-end: 0;
+    margin-inline-end: 7px;
 }
 .flag {
     border-radius: 50%;
@@ -211,27 +111,13 @@ img.source-icon {
 .source-icon.initial {
     display: inline-grid;
     place-items: center;
-    font-size: 10px;
-    font-weight: 600;
+    font-size: var(--text-2xs);
+    font-weight: var(--font-weight-semibold);
     line-height: 1;
     color: var(--muted);
     background: var(--surface);
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     box-shadow: 0 0 0 1px var(--line);
-}
-.badge {
-    font-size: 11px;
-    font-weight: 500;
-    border-radius: 999px;
-    padding: 1px 7px;
-    color: var(--muted);
-    background: var(--surface);
-    box-shadow: 0 0 0 1px var(--line);
-}
-.badge[data-tone='negative'] {
-    color: var(--negative);
-    background: color-mix(in oklch, var(--negative) 9%, var(--surface));
-    box-shadow: 0 0 0 1px color-mix(in oklch, var(--negative) 18%, transparent);
 }
 @media (hover: hover) and (pointer: fine) {
     button.bar-cell:hover .bar {
@@ -266,19 +152,16 @@ img.source-icon {
 .funnel-figure {
     grid-row: 1;
     grid-column: -2;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: 6px;
+    display: grid;
 }
 .funnel-figure strong {
-    font-size: 18px;
-    font-weight: 600;
+    font-size: var(--text-lg);
+    font-weight: var(--font-weight-semibold);
     letter-spacing: -0.02em;
 }
 .funnel-figure span {
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--text-xs);
 }
 .funnel-column {
     grid-row: 2;
@@ -286,14 +169,14 @@ img.source-icon {
     position: relative;
     display: flex;
     align-items: flex-end;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     background: var(--track);
 }
 .funnel-column > span {
     inline-size: 100%;
     block-size: var(--share);
     min-block-size: 2px;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     background: var(--ts-chart-1);
 }
 .funnel-column > i {
@@ -311,7 +194,7 @@ img.source-icon {
     grid-column: -2;
     /* The gap beside a column is empty down here, so a long word may borrow from it instead of breaking. */
     margin-inline-end: -12px;
-    font-size: 12.5px;
+    font-size: var(--text-xs);
     line-height: 1.35;
     color: var(--secondary);
     overflow-wrap: break-word;
@@ -320,7 +203,7 @@ img.source-icon {
 .funnel-step span {
     display: block;
     color: var(--muted);
-    font-size: 11.5px;
+    font-size: var(--text-2xs);
 }
 .funnel-legend {
     display: flex;
@@ -328,7 +211,7 @@ img.source-icon {
     gap: 7px;
     padding: 0 16px 14px;
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--text-xs);
 }
 .funnel-legend i {
     inline-size: 14px;
@@ -345,13 +228,13 @@ img.source-icon {
     align-content: center;
     gap: 2px;
     color: var(--muted);
-    font-size: 11.5px;
+    font-size: var(--text-2xs);
     white-space: nowrap;
 }
 .funnel-drop strong {
     color: var(--secondary);
-    font-size: 12.5px;
-    font-weight: 560;
+    font-size: var(--text-xs);
+    font-weight: var(--font-weight-semibold);
 }
 .funnel-drop[data-leak='true'] strong {
     color: var(--negative);
@@ -365,13 +248,13 @@ img.source-icon {
         padding-inline: 3px;
     }
     .funnel-drop strong {
-        font-size: 12px;
+        font-size: var(--text-xs);
     }
     .funnel-drop small {
-        font-size: 11px;
+        font-size: var(--text-2xs);
     }
     .funnel-step {
-        font-size: 12px;
+        font-size: var(--text-xs);
     }
 }
 /* Too narrow for columns: the same markup reads top to bottom as rows. */
@@ -403,7 +286,7 @@ img.source-icon {
     .funnel-step {
         grid-row: 2;
         grid-column: 1;
-        font-size: 13px;
+        font-size: var(--text-sm);
     }
     .funnel-step span {
         display: inline;
@@ -412,16 +295,24 @@ img.source-icon {
     .funnel-figure {
         grid-row: 2;
         grid-column: 2;
+        display: flex;
+        align-items: baseline;
+        justify-content: end;
+        gap: 6px;
+    }
+    .funnel-figure span {
+        min-inline-size: 5ch;
+        text-align: end;
     }
     .funnel-figure strong {
-        font-size: 14px;
-        font-weight: 560;
+        font-size: var(--text-base);
+        font-weight: var(--font-weight-semibold);
     }
     .funnel-column {
         grid-row: 3;
         grid-column: 1 / -1;
         block-size: 8px;
-        border-radius: 8px;
+        border-radius: var(--radius-control);
     }
     .funnel-column > span {
         block-size: 100%;
@@ -445,7 +336,13 @@ img.source-icon {
     grid-auto-columns: minmax(0, 1fr);
     border-block-end: 1px solid var(--line);
 }
+/* Nothing under them: in a card stretched by its neighbour the dividers run to its end. */
+.panel:has(> .stats:last-child) {
+    display: flex;
+    flex-direction: column;
+}
 .stats:last-child {
+    flex: 1;
     border-block-end: 0;
 }
 .stats > div {
@@ -462,15 +359,15 @@ img.source-icon {
     align-items: center;
     gap: 6px;
     color: var(--muted);
-    font-size: 12.5px;
+    font-size: var(--text-xs);
 }
 /* Change sits under the value in every cell, never beside some and under others. */
 .stat-value {
     display: grid;
     justify-items: start;
     gap: 2px;
-    font-size: 21px;
-    font-weight: 600;
+    font-size: var(--text-xl);
+    font-weight: var(--font-weight-semibold);
     letter-spacing: -0.02em;
 }
 .stat-value .delta {
@@ -478,49 +375,30 @@ img.source-icon {
 }
 .stat-detail {
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--text-xs);
 }
 @container (width < 520px) {
     .stats > div {
         padding: 12px;
     }
     .stat-value {
-        font-size: 18px;
+        font-size: var(--text-lg);
+    }
+    /* Four no longer fit beside each other: two rows of two. */
+    .stats:has(> :nth-child(4)) {
+        grid-auto-flow: row;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .stats > div:nth-child(3):nth-last-child(2) {
+        border-inline-start: 0;
+    }
+    .stats:has(> :nth-child(4)) > :nth-child(n + 3) {
+        border-block-start: 1px solid var(--line);
     }
 }
 
-/* Verdicts: colour only where it carries a judgement (good, needs work, poor). */
-[data-tone='positive'] {
-    --tone: var(--positive);
-}
-[data-tone='warning'] {
-    --tone: var(--warning);
-}
-[data-tone='negative'] {
-    --tone: var(--negative);
-}
 .verdict {
     color: var(--tone);
-}
-.status {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 12.5px;
-    font-weight: 500;
-    color: var(--secondary);
-    white-space: nowrap;
-}
-.status::before {
-    content: '';
-    flex: none;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--tone);
-}
-.status:not([data-tone]) {
-    --tone: var(--muted);
 }
 
 /* Gauge: a ring of ticks, lit up to the value, in the colour of its verdict. */
@@ -549,12 +427,12 @@ img.source-icon {
 .gauge-value {
     color: var(--tone);
     font-size: 19px;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     letter-spacing: -0.02em;
 }
 .gauge-value small {
-    font-size: 12px;
-    font-weight: 500;
+    font-size: var(--text-xs);
+    font-weight: var(--font-weight-medium);
     margin-inline-start: 1px;
 }
 
@@ -572,8 +450,8 @@ img.source-icon {
 .heatmap th {
     padding-inline-end: 8px;
     text-align: start;
-    font-size: 11px;
-    font-weight: 400;
+    font-size: var(--text-2xs);
+    font-weight: var(--font-weight-normal);
     color: var(--muted);
 }
 .heatmap tbody td {
@@ -587,7 +465,7 @@ img.source-icon {
         0 0 0 3px var(--ink);
 }
 .heatmap tfoot td {
-    font-size: 11px;
+    font-size: var(--text-2xs);
     color: var(--muted);
     white-space: nowrap;
     overflow: visible;
@@ -599,11 +477,11 @@ img.source-icon {
     border-collapse: separate;
     border-spacing: 3px;
     padding: 10px 13px 14px;
-    font-size: 12px;
+    font-size: var(--text-xs);
 }
 .cohort th {
     width: 1%;
-    font-weight: 400;
+    font-weight: var(--font-weight-normal);
     color: var(--muted);
     text-align: start;
     white-space: nowrap;
@@ -620,7 +498,7 @@ img.source-icon {
 .cohort tbody td {
     height: 30px;
     text-align: center;
-    border-radius: 5px;
+    border-radius: var(--radius-xs);
     color: var(--ink);
     background: color-mix(in oklch, var(--ts-chart-1) var(--level), var(--track));
 }
@@ -664,7 +542,7 @@ img.source-icon {
     align-items: center;
     gap: 9px;
     min-height: 36px;
-    font-size: 13px;
+    font-size: var(--text-sm);
     border-block-end: 1px solid var(--line);
 }
 .segmented-bar li:last-child,
@@ -679,18 +557,18 @@ img.source-icon {
 }
 .segmented-bar small {
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--text-xs);
     margin-inline-end: auto;
 }
 .segmented-bar strong,
 .series-legend strong {
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
 }
 :is(.segmented-bar, .series-legend) :is(.share, small) {
     color: var(--muted);
     min-width: 4ch;
     text-align: end;
-    font-size: 12px;
+    font-size: var(--text-xs);
 }
 .series-legend span {
     flex: 1;

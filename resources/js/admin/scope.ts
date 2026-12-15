@@ -62,13 +62,13 @@ export function useScope(reported?: Days): PeriodScope {
 export const reaches = ({ shared }: Pick<AdminProps, 'shared'>, path: string) => !shared || shared.includes(path);
 
 /**
- * The way to another screen of the site shown, below the share link on a shared screen. A screen the viewer can't
- * open has no way to it, so whatever would link there shows without one.
+ * The way to another screen of the site shown, below the share link on a shared screen, or to one panel of it. A
+ * screen the viewer can't open has no way to it, so whatever would link there shows without one.
  */
 export function useScreenLink() {
     const { url, props } = usePage<AdminProps>();
-    return (path: string, filters?: Record<string, string>) =>
-        reaches(props, path) ? screenUrl(props.base, path, url, filters) : undefined;
+    return (path: string, filters?: Record<string, string>, panel?: string) =>
+        reaches(props, path) ? screenUrl(props.base, path, url, filters) + (panel ? '#' + panel : '') : undefined;
 }
 
 /**

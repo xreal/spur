@@ -9,7 +9,7 @@ export default function ForgotPassword() {
             intro="Enter the address you sign in with. We'll email you a link to choose a new password."
             footer={<Link href="/login">Back to sign in</Link>}
         >
-            <Form action="/forgot-password" method="post" className="card-form">
+            <Form action="/forgot-password" method="post" className="form">
                 {({ errors, processing }) => (
                     <>
                         <Field label="Email" error={errors.email}>

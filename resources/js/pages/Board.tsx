@@ -10,7 +10,7 @@ import Widgets from '@/boards/Grid';
 import QueryWidget, { type ShownWidget } from '@/boards/QueryWidget';
 import usePickers from '@/boards/usePickers';
 import PageHeading from '@/components/PageHeading';
-import Panel, { PanelMessage } from '@/components/Panel';
+import { PanelMessage } from '@/components/Panel';
 
 type Props = AdminProps & {
     board: { id: number; name: string; widgets: ShownWidget[] };
@@ -57,13 +57,13 @@ export default function Board(props: Props) {
             ) : board.widgets.length ? (
                 <Widgets widgets={board.widgets} render={show} />
             ) : (
-                <Panel title={board.name}>
+                <section className="panel widget-stub" aria-label="No widgets">
                     <PanelMessage>
                         {manages
                             ? 'No widgets yet. Edit the board to add the metrics the team should see.'
                             : 'No widgets yet. An admin of the shop adds them.'}
                     </PanelMessage>
-                </Panel>
+                </section>
             )}
         </main>
     );

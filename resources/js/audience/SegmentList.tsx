@@ -72,12 +72,12 @@ function Conversion({ row, average }: { row: Segment; average: number | null }) 
     const rate = conversion(row.visits);
     if (rate === null) return '–';
     return (
-        <span className="segment-rate">
+        <>
             {average !== null && stands(row.visits, average) && (
                 <Delta current={rate} previous={average} baseline="the average" />
             )}
-            {percent(rate)}
-        </span>
+            <span>{percent(rate)}</span>
+        </>
     );
 }
 
@@ -108,9 +108,9 @@ export default function SegmentList({
         ? [visits, converted, revenue]
         : [
               visits,
-              { label: 'Bounce', value: (r: Segment) => rate(bounceRate(r.visits)), wide: true },
+              { label: 'Bounce', value: (r: Segment) => rate(bounceRate(r.visits)), needs: 'full' as const },
               converted,
-              { label: 'Orders', value: (r: Segment) => number(r.orders), wide: true },
+              { label: 'Orders', value: (r: Segment) => number(r.orders), needs: 'full' as const },
               revenue,
           ];
 

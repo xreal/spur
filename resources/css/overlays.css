@@ -1,0 +1,152 @@
+/* What floats over the page: menus and popovers at their trigger, dialogs in the middle, drawers at the edge. */
+.overlay {
+    z-index: 8;
+}
+.floating {
+    border: 1px solid var(--edge);
+    border-radius: var(--radius-overlay);
+    background: var(--raised);
+    box-shadow:
+        0 2px 6px #1011200c,
+        0 12px 30px #1213251a;
+    transform-origin: var(--transform-origin);
+    max-height: var(--available-height);
+    overflow: auto;
+}
+.backdrop {
+    position: absolute;
+    inset: 0;
+    min-height: 100dvh;
+    background: light-dark(#17182b50, #0008);
+    z-index: 5;
+}
+
+.options {
+    padding: 5px;
+    min-width: 196px;
+}
+/* Each on a line of its own: side by side they would stretch the menu to the sum of their widths. */
+.option {
+    display: flex;
+    width: 100%;
+    padding-inline: 10px;
+}
+.option[data-highlighted] {
+    background: var(--hover);
+}
+.option[data-checked] {
+    color: var(--accent);
+}
+
+/* One task in the middle of the screen, its title and the way out above it. */
+.modal {
+    position: fixed;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    translate: -50% -50%;
+    z-index: 6;
+    inline-size: min(480px, calc(100vw - 24px));
+    max-block-size: calc(100dvh - 24px);
+    overscroll-behavior: contain;
+}
+.modal > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 10px 0 var(--inset);
+}
+.modal h2 {
+    font-size: var(--text-md);
+}
+.modal > .form {
+    padding-block-start: 12px;
+}
+
+.drawer {
+    position: fixed;
+    inset-inline-end: 0;
+    inset-block: 0;
+    z-index: 6;
+    overflow: auto;
+    background: var(--surface);
+    box-shadow: -10px 0 42px #12132514;
+    overscroll-behavior: contain;
+}
+
+.dates {
+    padding: var(--inset);
+    max-width: calc(100vw - 16px);
+}
+.dates .rdp-root {
+    --rdp-accent-color: var(--accent);
+    --rdp-accent-background-color: var(--selected);
+    --rdp-day-width: min(44px, calc((100vw - 52px) / 7));
+    --rdp-day_button-width: var(--rdp-day-width);
+    --rdp-day_button-height: 44px;
+    --rdp-range_start-date-background-color: var(--accent);
+    --rdp-range_end-date-background-color: var(--accent);
+}
+.dates h2,
+.dates .rdp-caption_label {
+    font-size: var(--text-md);
+    font-weight: var(--font-weight-semibold);
+}
+.dates .rdp-selected {
+    font-size: var(--text-base);
+    font-weight: var(--font-weight-semibold);
+}
+.dates .rdp-range_middle {
+    font-weight: var(--font-weight-medium);
+}
+.dates .rdp-button_previous,
+.dates .rdp-button_next {
+    width: var(--target);
+    height: var(--target);
+}
+.range-hint {
+    color: var(--muted);
+    font-size: var(--text-xs);
+}
+.compare {
+    cursor: pointer;
+    margin-block: 8px 14px;
+    accent-color: var(--accent);
+}
+.compare input {
+    width: 16px;
+    height: 16px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .floating {
+        transition:
+            opacity var(--quick) var(--ease-out),
+            transform var(--quick) var(--ease-out);
+    }
+    .floating:is([data-starting-style], [data-ending-style]) {
+        opacity: 0;
+        transform: scale(0.97);
+    }
+    .floating[data-ending-style] {
+        transition-duration: var(--fast);
+    }
+    .backdrop {
+        transition: opacity var(--enter) var(--ease-out);
+    }
+    .backdrop:is([data-starting-style], [data-ending-style]) {
+        opacity: 0;
+    }
+    .drawer {
+        transition: transform var(--enter) var(--ease-out);
+    }
+    .drawer:is([data-starting-style], [data-ending-style]) {
+        transform: translateX(100%);
+    }
+    .mobile-menu:is([data-starting-style], [data-ending-style]) {
+        transform: translateX(-100%);
+    }
+    :is(.drawer, .backdrop)[data-ending-style] {
+        transition-duration: var(--exit);
+        pointer-events: none;
+    }
+}

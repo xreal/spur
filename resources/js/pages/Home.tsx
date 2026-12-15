@@ -13,10 +13,10 @@ import Board, { type Panels } from '@/boards/Board';
 import type { Board as Arranged } from '@/boards/layout';
 import type { Sources } from '@/admin/sources';
 import PageHeading from '@/components/PageHeading';
-import { number, percent } from '@/lib/format';
+import { formatClock, number, percent } from '@/lib/format';
 import useMediaQuery from '@/lib/useMediaQuery';
 import useRescued from '@/lib/useRescued';
-import Funnels from '@/overview/Funnels';
+import FunnelPanel from '@/overview/FunnelPanel';
 import { SearchesWithoutResults, TopChannels, TopProducts } from '@/overview/panels';
 import { ratio, storeFunnel, type ProductActivity, type Pulse, type ZeroResultSearch } from '@/overview/pulse';
 import PulseMetrics, { PulseSummary } from '@/overview/PulseMetrics';
@@ -126,8 +126,9 @@ export default function Home({
             render: () => (
                 <Loads prop="pulse" title="Store funnel" height={320}>
                     {pulse && (
-                        <Funnels
-                            funnels={[{ key: 'store', label: 'Store funnel', steps: storeFunnel(pulse) }]}
+                        <FunnelPanel
+                            title="Store funnel"
+                            steps={storeFunnel(pulse)}
                             compare={figures.compare}
                             more={sales ? { href: sales, label: 'Sales & checkout' } : undefined}
                         />
@@ -165,10 +166,7 @@ export default function Home({
             render: () => (
                 <Loads prop="searches" title="Searches without results" height={108}>
                     {searches && (
-                        <SearchesWithoutResults
-                            searches={searches}
-                            more={link('pages', { tab: 'search', zero: '1' })}
-                        />
+                        <SearchesWithoutResults searches={searches} more={link('pages', { zero: '1' }, 'search')} />
                     )}
                 </Loads>
             ),
@@ -176,7 +174,7 @@ export default function Home({
     };
 
     return (
-        <main className="content overview">
+        <main className="content">
             <Head title={site.name} />
             <PageHeading
                 report={scope}
@@ -239,7 +237,7 @@ function Reachability({ monitors, href }: { monitors: Monitor[]; href: string })
         watched.find(isDown) ?? watched.find((m) => m.status === 'pending') ?? watched[0] ?? monitors[0];
     const down = watched.filter(isDown).length;
     return (
-        <Link className="control reachability" href={href} aria-label="Reachability, open Health">
+        <Link className="control" href={href} aria-label="Reachability, open Health">
             {down > 1 ? (
                 <span className="status" data-tone="negative">
                     {down} pages down
@@ -255,8 +253,6 @@ function Reachability({ monitors, href }: { monitors: Monitor[]; href: string })
     );
 }
 
-const hourMinute = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
-
 function outages(monitors: Monitor[], health?: string): Notice[] {
     return monitors.filter(isDown).map((monitor) => ({
         key: 'down-' + monitor.id,
@@ -265,7 +261,7 @@ function outages(monitors: Monitor[], health?: string): Notice[] {
         detail: (
             <>
                 {monitor.lastStatusCode ? 'Answered ' + monitor.lastStatusCode : 'No valid answer'}
-                {monitor.lastCheckedAt && <> · last checked {hourMinute.format(Date.parse(monitor.lastCheckedAt))}</>}
+                {monitor.lastCheckedAt && <> · last checked {formatClock(monitor.lastCheckedAt)}</>}
             </>
         ),
         action: { label: 'Incidents', href: health },

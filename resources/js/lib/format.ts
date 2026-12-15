@@ -6,6 +6,19 @@ export const compact = (value: number) => short.format(value);
 export const percent = (ratio: number, digits = 1) => (ratio * 100).toFixed(digits) + '%';
 export const formatDay = (date: Date) => date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 export const formatMonth = (date: Date) => date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+
+const date = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const moment = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const clock = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
+const second = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+
+// Moments arrive as ISO strings and show in the reader's own time zone: Dec 15, 2026, then Dec 15, 1:32 PM, then
+// the time alone for what happened just now.
+export const formatDate = (iso: string) => date.format(Date.parse(iso));
+export const formatMoment = (iso: string) => moment.format(Date.parse(iso));
+export const formatClock = (iso: string) => clock.format(Date.parse(iso));
+export const formatSecond = (iso: string) => second.format(Date.parse(iso));
+
 export const duration = (seconds: number) => {
     const whole = Math.round(seconds);
     return whole < 60 ? whole + 's' : Math.floor(whole / 60) + 'm ' + (whole % 60) + 's';

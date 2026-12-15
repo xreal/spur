@@ -128,18 +128,18 @@ export function SpeedConversion({ buckets, note }: { buckets: SpeedBucket[]; not
     return (
         <VitalsSection id="vitals-speed" title="Conversion by landing page speed">
             {measured.length < 2 ? (
-                <p className="vitals-lead">
+                <p className="panel-lead">
                     {measured.length
                         ? 'Every measured visit landed at the same speed; there is nothing to compare yet.'
                         : 'No visit measured its landing page yet.'}
                 </p>
             ) : (
-                <p className="vitals-lead">
+                <p className="panel-lead">
                     {bucketLabel(fastest)} converted at <strong>{percent(conversion(fastest))}</strong>,{' '}
                     {bucketLabel(slowest).toLowerCase()} at <strong>{percent(conversion(slowest))}</strong>.
                 </p>
             )}
-            {note && <p className="vitals-lead">{note}</p>}
+            {note && <p className="panel-lead">{note}</p>}
             {measured.length > 0 && (
                 <BarList
                     caption="Conversion rate by landing page load time"
@@ -161,7 +161,7 @@ export function SpeedConversion({ buckets, note }: { buckets: SpeedBucket[]; not
 export function SlowestPages({ pages, minSamples }: { pages: PageVitals[]; minSamples: number }) {
     return (
         <VitalsSection id="vitals-pages" title="Slowest pages">
-            <p className="vitals-lead">
+            <p className="panel-lead">
                 75th percentile, pages with {number(minSamples)}+ measured loads
                 {!pages.length && ': none yet'}
             </p>
@@ -204,7 +204,7 @@ export default function Vitals({
     minSamples: number;
 }) {
     return (
-        <Panel title="Web vitals" className="vitals" aside={<Assessment vitals={vitals} />}>
+        <Panel title="Web vitals" aside={<Assessment vitals={vitals} />}>
             <div className="vitals-body">
                 <GoodLoads vitals={vitals} />
                 <SpeedConversion buckets={speed} />

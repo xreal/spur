@@ -63,7 +63,7 @@ test.describe('tablet navigation', () => {
     test.use({ hasTouch: true, viewport: { width: 768, height: 1024 }, reducedMotion: 'reduce' });
     test('stock view, touch inspection and isolated shop switch', async ({ page }) => {
         await page.goto('/demo?view=overview');
-        await page.locator('.overview-link').tap();
+        await page.getByRole('button', { name: 'Affected products' }).tap();
         await expect(page.locator('tbody tr')).toHaveCount(4);
         await page.locator('.product').first().tap();
         const dialog = page.getByRole('dialog');

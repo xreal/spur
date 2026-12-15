@@ -3,6 +3,7 @@ import { scaleBand } from '@tanstack/charts/scales/band';
 import { scaleLinear } from '@tanstack/charts/scales/linear';
 import { tooltip } from '@tanstack/charts/tooltip';
 import { useMemo } from 'react';
+import { number } from '@/lib/format';
 import { SpurChart } from './SpurChart';
 
 export type Column = { label: string; value: number; emphasis?: boolean };
@@ -15,6 +16,9 @@ type Props = {
     /** Show category labels under the bars; sparklines go without. */
     axis?: boolean;
 };
+
+// Columns count things, and there is no half an order to label on the axis.
+const whole = (value: number) => (Number.isInteger(value) ? number(value) : '');
 
 // Columns in one muted tone; emphasis paints the one that carries the story in the accent.
 export default function Columns({ columns, label, format, height = 160, axis = true }: Props) {
@@ -54,7 +58,7 @@ export default function Columns({ columns, label, format, height = 160, axis = t
                     axis: axis
                         ? {
                               line: false,
-                              ticks: { count: 3, size: 0, padding: 8 },
+                              ticks: { count: 3, size: 0, padding: 8, format: whole },
                               tickLabels: { fontSize: 11, opacity: 1 },
                           }
                         : false,

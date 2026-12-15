@@ -31,7 +31,6 @@ export function ResponseTimes({ monitors, latency }: { monitors: Monitor[]; late
     return (
         <Panel
             title="Response time"
-            className="response-times"
             aside={
                 monitors.length > 1 &&
                 monitor && (
@@ -82,7 +81,6 @@ export function VitalsByDay({ summary, compare }: { summary: VitalsSummary; comp
     return (
         <Panel
             title="Vitals by day"
-            className="vitals-days"
             aside={
                 <Options
                     label="Vital"

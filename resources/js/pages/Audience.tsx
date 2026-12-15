@@ -14,13 +14,13 @@ import {
     type Segment,
     type Segments,
 } from '@/admin/audience';
-import { DeviceChoice, FilterBar, FilterChip, useFilters, useTab } from '@/admin/Filters';
+import { DeviceChoice, FilterBar, FilterChip, useFilters } from '@/admin/Filters';
 import { Pending } from '@/admin/Loads';
 import { screenUrl, useScope, type AdminProps } from '@/admin/scope';
 import { conversion } from '@/admin/sources';
 import SegmentList, { segmentName } from '@/audience/SegmentList';
 import PageHeading from '@/components/PageHeading';
-import Panel, { TabbedPanel } from '@/components/Panel';
+import Panel from '@/components/Panel';
 import { number, percent } from '@/lib/format';
 import { describePeriod } from '@/lib/period';
 
@@ -28,12 +28,6 @@ type List = 'places' | 'languages' | 'devices' | 'systems' | 'browsers';
 type Props = AdminProps & { filter: AudienceFilter } & Partial<Record<List, Segments>>;
 
 const lists: List[] = ['places', 'languages', 'devices', 'systems', 'browsers'];
-const technology = [
-    { value: 'devices', label: 'Devices' },
-    { value: 'systems', label: 'Operating systems' },
-    { value: 'browsers', label: 'Browsers' },
-] as const;
-
 // The filter a row of a report sets. Cities and versions are as far as a report drills.
 const narrowedBy: Partial<Record<Segments['by'], FilterKey>> = {
     countries: 'country',
@@ -48,7 +42,6 @@ export default function Audience(props: Props) {
     const { site, period } = props;
     const { url } = usePage();
     const scope = useScope();
-    const [tab, chooseTab] = useTab(technology.map((t) => t.value));
     const [filter, change] = useFilters(props.filter);
     // A report read for another period or other filters is a late answer; its place waits for the current one.
     const current = (list: List) => {
@@ -69,7 +62,6 @@ export default function Audience(props: Props) {
         if (!key || filter[key]) return undefined;
         return (row: Segment) => narrow({ [key]: row.key } as Partial<AudienceFilter>);
     };
-    const technologyLists = { devices, systems, browsers };
     const notices = falling([devices, systems, browsers], (segments, row) =>
         screenUrl(props.base, 'audience', url, filtersOf(filter, segments, row)),
     );
@@ -108,54 +100,46 @@ export default function Audience(props: Props) {
             </FilterBar>
             <Attention notices={notices} />
             <div className="dashboard-grid">
-                <Panel title={placesTitle(filter)} className="audience-list">
-                    <Pending prop="places" ready={!!places}>
-                        {places && (
-                            <>
-                                <Unnarrowed segments={places} filter={filter} />
-                                <SegmentList segments={places} select={pick(places)} />
-                            </>
-                        )}
-                    </Pending>
-                </Panel>
-                <Panel title="Browser languages" className="audience-list">
-                    <Pending prop="languages" ready={!!languages}>
-                        {languages && (
-                            <>
-                                <Unnarrowed segments={languages} filter={filter} />
-                                <SegmentList segments={languages} select={pick(languages)} />
-                            </>
-                        )}
-                    </Pending>
-                </Panel>
+                <Report title={placesTitle(filter)} prop="places" segments={places} filter={filter} pick={pick} />
+                <Report title="Browser languages" prop="languages" segments={languages} filter={filter} pick={pick} />
             </div>
-            <TabbedPanel
-                label="Technology"
-                className="audience-list"
-                value={tab}
-                choose={chooseTab}
-                tabs={technology.map(({ value, label }) => {
-                    const segments = technologyLists[value];
-                    return {
-                        value,
-                        label,
-                        content: (
-                            <Pending prop={value} ready={!!segments}>
-                                {segments && (
-                                    <>
-                                        <Unnarrowed segments={segments} filter={filter} />
-                                        <SegmentList segments={segments} select={pick(segments)} />
-                                    </>
-                                )}
-                            </Pending>
-                        ),
-                    };
-                })}
-            />
+            <div className="dashboard-grid thirds">
+                <Report title="Devices" prop="devices" segments={devices} filter={filter} pick={pick} />
+                <Report title="Operating systems" prop="systems" segments={systems} filter={filter} pick={pick} />
+                <Report title="Browsers" prop="browsers" segments={browsers} filter={filter} pick={pick} />
+            </div>
         </main>
     );
 }
 Audience.layout = adminLayout;
+
+/** One report in its own panel: a list narrowed by the filters, whose rows narrow the screen further. */
+function Report({
+    title,
+    prop,
+    segments,
+    filter,
+    pick,
+}: {
+    title: string;
+    prop: List;
+    segments?: Segments;
+    filter: AudienceFilter;
+    pick: (segments: Segments) => ((row: Segment) => void) | undefined;
+}) {
+    return (
+        <Panel title={title}>
+            <Pending prop={prop} ready={!!segments}>
+                {segments && (
+                    <>
+                        <Unnarrowed segments={segments} filter={filter} />
+                        <SegmentList segments={segments} select={pick(segments)} />
+                    </>
+                )}
+            </Pending>
+        </Panel>
+    );
+}
 
 function placesTitle(filter: AudienceFilter) {
     if (filter.region) return 'Cities in ' + filter.region;
@@ -169,11 +153,7 @@ const list = new Intl.ListFormat('en', { type: 'conjunction' });
 function Unnarrowed({ segments, filter }: { segments: Segments; filter: AudienceFilter }) {
     const left = ignored(segments, filter);
     if (!left.length) return null;
-    return (
-        <p className="panel-lead audience-note">
-            This list counts every {list.format(left.map((key) => filterNames[key]))}.
-        </p>
-    );
+    return <p className="panel-lead">This list counts every {list.format(left.map((key) => filterNames[key]))}.</p>;
 }
 
 function Summary({ places }: { places: Segments }) {
@@ -203,13 +183,11 @@ function Summary({ places }: { places: Segments }) {
     );
 }
 
-/** The filters of the page with the one a row of a report sets, and the tab that shows that report. */
+/** The filters of the page with the one a row of a report sets. */
 function filtersOf(filter: AudienceFilter, segments: Segments, row: Segment) {
     const filters: Record<string, string> = Object.fromEntries(Object.entries(filter).filter(([, value]) => value));
     const key = narrowedBy[segments.by];
     if (key) filters[key] = row.key;
-    const tab = segments.by.startsWith('system') ? 'systems' : segments.by.startsWith('browser') ? 'browsers' : '';
-    if (tab) filters.tab = tab;
     return filters;
 }
 

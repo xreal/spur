@@ -1,9 +1,8 @@
 import type { Tracking as TrackingFigures } from '@/admin/health';
 import Panel from '@/components/Panel';
-import { number, percent } from '@/lib/format';
+import { formatMoment, number, percent } from '@/lib/format';
 
 const hour = 60 * 60 * 1000;
-const when = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 const providers: Record<string, string> = {
     orbcart: 'OrbCart',
@@ -20,7 +19,7 @@ function events(lastHour: string | null, now: number) {
     return {
         tone: 'warning',
         label: 'Quiet',
-        detail: 'Last events in the hour from ' + when.format(Date.parse(lastHour)) + '.',
+        detail: 'Last events in the hour from ' + formatMoment(lastHour) + '.',
     };
 }
 
@@ -35,20 +34,18 @@ function orders({ providers: connected, lastDelivery, pending, retrying }: Track
     return {
         tone: 'positive',
         label: 'Connected',
-        detail: lastDelivery
-            ? 'Last delivery ' + when.format(Date.parse(lastDelivery)) + '.'
-            : 'No delivery in the last 35 days.',
+        detail: lastDelivery ? 'Last delivery ' + formatMoment(lastDelivery) + '.' : 'No delivery in the last 35 days.',
     };
 }
 
-/** Whether events and orders reach Spur, and how many visitors agreed to be recognised in the period. */
+/** Whether events and orders reach Spur, and how many visitors agreed to be recognized in the period. */
 export default function Tracking({ tracking, now }: { tracking: TrackingFigures; now: number }) {
     const tracker = events(tracking.lastHour, now);
     const shop = orders(tracking.webhooks);
     const names = tracking.webhooks.providers.map((p) => providers[p] ?? p).join(', ');
     return (
-        <Panel title="Tracking" className="tracking">
-            <dl className="tracking-facts">
+        <Panel title="Tracking">
+            <dl className="facts">
                 <div>
                     <dt>Storefront events</dt>
                     <dd>
@@ -75,7 +72,7 @@ export default function Tracking({ tracking, now }: { tracking: TrackingFigures;
                         </strong>
                         <small>
                             {tracking.visitors
-                                ? `${number(tracking.consentedVisitors)} of ${number(tracking.visitors)} visitors agreed to be recognised.`
+                                ? `${number(tracking.consentedVisitors)} of ${number(tracking.visitors)} visitors agreed to be recognized.`
                                 : 'No visitors in this period.'}
                         </small>
                     </dd>

@@ -1,0 +1,98 @@
+/* The decisions every screen shares. A screen picks from these; a new value belongs here or has a reason beside it. */
+@theme static {
+    --font-sans: 'Inter Variable', system-ui, sans-serif;
+    /* Chrome doesn't know ui-monospace and would fall back to Courier, so the usual faces are named. */
+    --font-mono: ui-monospace, 'SF Mono', Menlo, 'Cascadia Code', Consolas, 'Liberation Mono', monospace;
+
+    /* Labels inside marks, then meta, controls and tables, titles, page titles, and figures from a row to a hero. */
+    --text-2xs: 11px;
+    --text-xs: 12px;
+    --text-sm: 13px;
+    --text-base: 14px;
+    --text-md: 15px;
+    --text-lg: 18px;
+    --text-xl: 22px;
+    --text-2xl: 30px;
+
+    --font-weight-normal: 400;
+    --font-weight-medium: 500;
+    --font-weight-semibold: 580;
+
+    /* Chips and code, marks and insets, controls, menus and dialogs, panels: the larger the surface, the rounder. */
+    --radius-xs: 4px;
+    --radius-sm: 6px;
+    --radius-control: 8px;
+    --radius-overlay: 12px;
+    --radius-panel: 14px;
+}
+
+/* Declared again wherever a theme is pinned: an inherited token keeps the colours of the theme it was resolved in. */
+:root,
+[data-theme] {
+    --ground: light-dark(#f4f4f6, #0e0e11);
+    --canvas: light-dark(#fafafb, #121215);
+    --surface: light-dark(#fff, #19191d);
+    --raised: light-dark(#fff, #232328);
+    --ink: light-dark(#17171c, #f2f2f4);
+    --secondary: light-dark(#4d4e58, #c4c5cd);
+    --muted: light-dark(#686a75, #9a9ba6);
+    --line: light-dark(#ebebef, #27272d);
+    --edge: light-dark(#e0e0e6, #34343b);
+    --hover: light-dark(#f2f2f5, #222227);
+    --track: light-dark(#f0f0f3, #25252b);
+    --pressed: light-dark(#e9e9ee, #2c2c33);
+    --accent: light-dark(#6644dc, #b3a0ff);
+    --selected: light-dark(#efebfe, #2b2547);
+    --positive: light-dark(#08794d, #69deb0);
+    --negative: light-dark(#bd4131, #ff9487);
+    --warning: light-dark(#c4650f, #ffba64);
+    --compare: light-dark(#8f919e, #70727e);
+    --focus-ring: var(--accent);
+    /* Categorical order validated for CVD in both themes (dataviz validate_palette). Slot 6 folds "Other". */
+    --ts-chart-1: light-dark(#6a4ce2, #9887ef);
+    --ts-chart-2: light-dark(#00b894, #00a888);
+    --ts-chart-3: light-dark(#f47230, #e76624);
+    --ts-chart-4: light-dark(#257de0, #338ced);
+    --ts-chart-5: light-dark(#ee7fac, #e24d8b);
+    --ts-chart-6: var(--compare);
+    --drop: 0 1px 2px light-dark(#12122008, #0000004d);
+
+    /* The space between panels, and between a panel's edge and everything in it. */
+    --stack: 16px;
+    --inset: 16px;
+    /* A pressable row or control: compact for a pointer, a finger's width on touch. */
+    --target: 34px;
+
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --press: 100ms;
+    --fast: 120ms;
+    --quick: 150ms;
+    --enter: 220ms;
+    --exit: 160ms;
+}
+:root {
+    color-scheme: light dark;
+}
+[data-theme='light'] {
+    color-scheme: light;
+}
+[data-theme='dark'] {
+    color-scheme: dark;
+}
+@media (any-pointer: coarse), (width < 768px) {
+    :root,
+    [data-theme] {
+        --target: 44px;
+    }
+}
+
+/* Colour only where it carries a judgement: good, needs work, poor. */
+[data-tone='positive'] {
+    --tone: var(--positive);
+}
+[data-tone='warning'] {
+    --tone: var(--warning);
+}
+[data-tone='negative'] {
+    --tone: var(--negative);
+}

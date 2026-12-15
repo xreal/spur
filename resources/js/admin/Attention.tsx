@@ -30,7 +30,7 @@ export default function Attention({ notices = [] }: { notices?: Notice[] }) {
                         {detail && <span>{detail}</span>}
                     </p>
                     {action.href && (
-                        <Link className="control overview-link" href={action.href}>
+                        <Link className="control" href={action.href}>
                             {action.label} <ArrowUpRight />
                         </Link>
                     )}

@@ -1,6 +1,7 @@
 import { router, usePage } from '@inertiajs/react';
 import { X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import Segmented from '@/components/Segmented';
 import type { Device } from './health';
 
 type Values = Record<string, string>;
@@ -38,20 +39,6 @@ export function useFilters<T extends Values>(served: T) {
     return [shown, change] as const;
 }
 
-/** The tab a screen shows, kept in its URL without a request: every tab's figures are already loading. */
-export function useTab<T extends string>(tabs: readonly T[]) {
-    const { url } = usePage();
-    const asked = new URL(url, location.origin).searchParams.get('tab');
-    const tab = tabs.find((t) => t === asked) ?? tabs[0];
-    function choose(next: string) {
-        const target = new URL(url, location.origin);
-        if (next === tabs[0]) target.searchParams.delete('tab');
-        else target.searchParams.set('tab', next);
-        router.replace({ url: target.pathname + target.search, preserveState: true, preserveScroll: true });
-    }
-    return [tab, choose] as const;
-}
-
 const devices: { value: Device; label: string }[] = [
     { value: '', label: 'All' },
     { value: 'mobile', label: 'Mobile' },
@@ -60,15 +47,7 @@ const devices: { value: Device; label: string }[] = [
 ];
 
 export function DeviceChoice({ device, choose }: { device: Device; choose: (device: Device) => void }) {
-    return (
-        <div className="segmented" role="group" aria-label="Device">
-            {devices.map((choice) => (
-                <button key={choice.value} aria-pressed={device === choice.value} onClick={() => choose(choice.value)}>
-                    {choice.label}
-                </button>
-            ))}
-        </div>
-    );
+    return <Segmented label="Device" options={devices} value={device} onChange={choose} />;
 }
 
 /** A filter in force, named the way the screen speaks of it; pressing it removes the filter. */

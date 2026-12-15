@@ -6,8 +6,12 @@ import { adminLayout } from '@/admin/AdminShell';
 import type { AdminProps } from '@/admin/scope';
 import ChannelForm from '@/alerts/ChannelForm';
 import { kinds, type Alert, type Channel, type ChannelKind, type Silence } from '@/alerts/types';
+import Notice from '@/components/Notice';
+import PageHeading from '@/components/PageHeading';
 import Panel, { PanelMessage } from '@/components/Panel';
+import Row from '@/components/Row';
 import { lasted } from '@/health/Uptime';
+import { formatMoment } from '@/lib/format';
 
 type Props = AdminProps & {
     channels: Channel[];
@@ -19,8 +23,6 @@ type Props = AdminProps & {
 };
 
 const icons: Record<ChannelKind, LucideIcon> = { email: Mail, slack: Hash, webhook: Webhook };
-
-const moment = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 // The rules are fixed on purpose: each one is a reason to act, and none needs tuning before it is useful.
 const rules = [
@@ -43,26 +45,18 @@ export default function Alerts({ site, manages, channels, alerts, maxChannels, s
     );
 
     return (
-        <main className="content alerts">
+        <main className="content">
             <Head title={'Alerts · ' + site.name} />
-            <div className="page-heading">
-                <p className="summary">
-                    <AlertSummary alerts={alerts} channels={channels} />
-                </p>
-            </div>
+            <PageHeading summary={<AlertSummary alerts={alerts} channels={channels} />} />
+            <Notice>{status}</Notice>
             <AlertList
                 alerts={alerts}
                 silences={silences}
                 url={(alert) => `/admin/${site.id}/alerts/${alert.id}/silence`}
             />
-            <Panel title="Channels" className="channels" aside={channels.length > 0 && add}>
-                {status && (
-                    <p className="channel-status" role="status">
-                        {status}
-                    </p>
-                )}
+            <Panel title="Channels" aside={channels.length > 0 && add}>
                 {channels.length ? (
-                    <ul className="channel-list">
+                    <ul className="rows">
                         {channels.map((channel) => (
                             <ChannelRow
                                 key={channel.id}
@@ -81,8 +75,8 @@ export default function Alerts({ site, manages, channels, alerts, maxChannels, s
                     </PanelMessage>
                 )}
             </Panel>
-            <Panel title="What raises an alert" className="alert-rules">
-                <dl>
+            <Panel title="What raises an alert">
+                <dl className="rules">
                     {rules.map(([rule, when]) => (
                         <div key={rule}>
                             <dt>{rule}</dt>
@@ -90,7 +84,7 @@ export default function Alerts({ site, manages, channels, alerts, maxChannels, s
                         </div>
                     ))}
                 </dl>
-                <p className="alert-rules-note">
+                <p className="panel-foot">
                     Each alert is announced once when it opens, again only if it grows more urgent, and once when it is
                     over. Silence one for maintenance or a false alarm: it stays quiet for the time you pick, then you
                     hear once whether it is over or still going on.
@@ -128,9 +122,9 @@ function AlertList({ alerts, silences, url }: { alerts: Alert[]; silences: Silen
         router.post(url(alert), { silence: choice.key }, { only: ['alerts'], preserveScroll: true });
     const resume = (alert: Alert) => router.delete(url(alert), { only: ['alerts'], preserveScroll: true });
     return (
-        <Panel title="Alerts" className="alert-history">
+        <Panel title="Alerts">
             {alerts.length ? (
-                <table className="incident-list">
+                <table className="log">
                     <caption className="sr-only">Open alerts and those of the last 30 days</caption>
                     <thead>
                         <tr>
@@ -146,16 +140,16 @@ function AlertList({ alerts, silences, url }: { alerts: Alert[]; silences: Silen
                         {alerts.map((alert) => (
                             <tr key={alert.id}>
                                 <th scope="row">
-                                    <span className="incident-cause">{alert.headline}</span>
-                                    <span className="incident-detail">{alert.detail}</span>
+                                    {alert.headline}
+                                    <small>{alert.detail}</small>
                                 </th>
-                                <td>{moment.format(Date.parse(alert.openedAt))}</td>
+                                <td>{formatMoment(alert.openedAt)}</td>
                                 <td>
                                     {alert.resolvedAt ? (
                                         lasted(alert.openedAt, Date.parse(alert.resolvedAt))
                                     ) : alert.silencedUntil ? (
                                         <span className="status">
-                                            Silenced until {moment.format(Date.parse(alert.silencedUntil))}
+                                            Silenced until {formatMoment(alert.silencedUntil)}
                                         </span>
                                     ) : (
                                         <span
@@ -236,44 +230,43 @@ function ChannelRow({
     /** Only admins change channels. */
     actions?: { edit: (channel: Channel) => void; test: (channel: Channel) => void };
 }) {
-    const Icon = icons[channel.kind];
+    const kind = kinds[channel.kind].label;
     return (
-        <li className="channel">
-            <Icon className="channel-kind" aria-label={kinds[channel.kind].label} />
-            <div className="channel-name">
-                <strong>{channel.name}</strong>
-                <span>
-                    {kinds[channel.kind].label} · {channel.target}
-                    {channel.digest && ' · weekly digest'}
+        <Row
+            icon={icons[channel.kind]}
+            kind={kind}
+            title={channel.name}
+            detail={[kind, channel.target, channel.digest && 'weekly digest'].filter(Boolean).join(' · ')}
+            actions={
+                actions && (
+                    <>
+                        <button className="control" onClick={() => actions.test(channel)}>
+                            <Send />
+                            Send test
+                        </button>
+                        <button
+                            className="icon"
+                            onClick={() => actions.edit(channel)}
+                            aria-label={'Edit ' + channel.name}
+                            title="Edit"
+                        >
+                            <Pencil />
+                        </button>
+                    </>
+                )
+            }
+        >
+            {error && (
+                <span className="error" role="alert">
+                    {error}
                 </span>
-                {error && (
-                    <small className="channel-error" role="alert">
-                        {error}
-                    </small>
-                )}
-                {channel.secret && (
-                    <details className="channel-secret">
-                        <summary>Signing secret</summary>
-                        <code>{channel.secret}</code>
-                    </details>
-                )}
-            </div>
-            {actions && (
-                <div className="actions">
-                    <button className="control" onClick={() => actions.test(channel)}>
-                        <Send />
-                        Send test
-                    </button>
-                    <button
-                        className="icon"
-                        onClick={() => actions.edit(channel)}
-                        aria-label={'Edit ' + channel.name}
-                        title="Edit"
-                    >
-                        <Pencil />
-                    </button>
-                </div>
             )}
-        </li>
+            {channel.secret && (
+                <details className="disclosure">
+                    <summary>Signing secret</summary>
+                    <code className="code-block">{channel.secret}</code>
+                </details>
+            )}
+        </Row>
     );
 }

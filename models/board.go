@@ -73,10 +73,10 @@ type Widget struct {
 // widgets the overview offers.
 var OverviewLayout = Layout{Version: LayoutVersion, Widgets: []Widget{
 	{ID: "performance", Type: PanelWidget, Size: Large},
-	{ID: "visits", Type: PanelWidget, Size: Medium},
+	{ID: "visits", Type: PanelWidget, Size: Large},
 	{ID: "sales", Type: PanelWidget, Size: Medium},
-	{ID: "funnel", Type: PanelWidget, Size: Medium},
 	{ID: "products", Type: PanelWidget, Size: Medium},
+	{ID: "funnel", Type: PanelWidget, Size: Large},
 	{ID: "channels", Type: PanelWidget, Size: Medium},
 	{ID: "searches", Type: PanelWidget, Size: Medium},
 }}

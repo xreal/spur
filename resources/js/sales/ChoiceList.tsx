@@ -40,9 +40,13 @@ export default function ChoiceList({ choices, select }: { choices: Choices; sele
     const { compactMoney } = moneyIn(currency);
     const { name, plural, empty } = names[by];
     // A code's name needs the room on a phone more than its cart count, which its bar already shows.
-    const carts = { label: 'Carts', value: (r: ChoiceRow) => number(r.current.carts), wide: by === 'coupons' };
+    const carts = {
+        label: 'Carts',
+        value: (r: ChoiceRow) => number(r.current.carts),
+        needs: by === 'coupons' ? ('full' as const) : undefined,
+    };
     const bought = { label: 'Bought', value: (r: ChoiceRow) => rate(ratio(r.current.purchased, r.current.carts)) };
-    const orders = { label: 'Orders', value: (r: ChoiceRow) => number(r.orders), wide: true };
+    const orders = { label: 'Orders', value: (r: ChoiceRow) => number(r.orders), needs: 'full' as const };
     const revenue = { label: measureName(netSales), value: (r: ChoiceRow) => compactMoney(r.revenue), strong: true };
     const columns = {
         payments: [carts, bought, { label: 'Failed', value: failed }, orders, revenue],
@@ -58,7 +62,7 @@ export default function ChoiceList({ choices, select }: { choices: Choices; sele
 
     return (
         <>
-            {by === 'coupons' && (
+            {by === 'coupons' && rows.length > 0 && (
                 <p className="panel-lead">
                     Codes show once two carts or orders used them. New buyers is their share of the orders whose buyer
                     Spur recognized: a code mostly returning buyers use gives margin away.
@@ -110,7 +114,7 @@ function Unchosen({ choices, plural }: { choices: Choices; plural: string }) {
     if (!orders && !revenue) return null;
     const { money } = moneyIn(choices.currency);
     return (
-        <p className="panel-lead choice-note">
+        <p className="panel-foot">
             Plus {money(revenue)} from {orders === 1 ? '1 order' : number(orders) + ' orders'} whose cart named none of
             these {plural}: placed by phone, in an app or with tracking blocked.
         </p>

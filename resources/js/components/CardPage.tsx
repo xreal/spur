@@ -1,6 +1,7 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import type { AuthProps } from '@/auth/user';
+import Notice from './Notice';
 
 /**
  * The one card of every page outside the dashboard: signing in, the first run, adding a site, invitations, alert
@@ -37,11 +38,7 @@ export default function CardPage({
                     <h1 id="card-title">{title}</h1>
                     {intro && <p>{intro}</p>}
                 </header>
-                {status && (
-                    <p className="card-status" role="status">
-                        {status}
-                    </p>
-                )}
+                <Notice>{status}</Notice>
                 {children}
             </section>
             {footer && <p className="card-footer">{footer}</p>}

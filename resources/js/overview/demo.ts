@@ -1,5 +1,6 @@
 import { isoDay, lengthOf, shift, type Period } from '@/lib/period';
 import { yesterday } from '@/workspace/report';
+import type { Step } from '@/charts/Funnel';
 import type { Cohorts, OrderValues } from '@/admin/customers';
 import type { PageVitals, Rating, Reading, SpeedBucket, Vitals } from '@/admin/health';
 import type { Segments } from '@/admin/audience';
@@ -169,26 +170,20 @@ const figures = (d: { visitors: number; orders: number; gross: number; refunds: 
 
 // Every funnel is read from the same events, so shared steps agree across funnels:
 // "Started checkout" and "Purchased" are the same counts in the store and the checkout funnel.
-const funnels = [
-    {
-        key: 'store',
-        label: 'Store funnel',
+const funnels = {
+    store: {
         steps: ['Visits', 'Viewed a product', 'Added to cart', 'Started checkout', 'Purchased'],
         seconds: [48, 95, 70, 185],
     },
-    {
-        key: 'checkout',
-        label: 'Checkout steps',
+    checkout: {
         steps: ['Started checkout', 'Address', 'Shipping', 'Payment', 'Purchased'],
         seconds: [42, 28, 55, 31],
     },
-    {
-        key: 'search',
-        label: 'Search to purchase',
+    search: {
         steps: ['Searched', 'Clicked a result', 'Added to cart', 'Purchased'],
         seconds: [12, 140, 260],
     },
-] as const;
+} as const;
 
 // The store funnel is the pulse's visits, so the two never disagree.
 function funnelCounts(t: Totals, drift: number) {
@@ -345,6 +340,13 @@ export function overview(period: Period, shopName: string) {
 
     const now = funnelCounts(current, 0);
     const then = funnelCounts(previous, 0.02);
+    const funnel = (key: keyof typeof funnels): Step[] =>
+        funnels[key].steps.map((label, i) => ({
+            label,
+            value: now[key][i],
+            previous: then[key][i],
+            seconds: i ? funnels[key].seconds[i - 1] * (0.9 + 0.2 * random(seed + 80 + i)) : undefined,
+        }));
 
     const orderShare = current.orders / (weekdays.reduce((a, b) => a + b, 0) * hours.reduce((a, b) => a + b, 0));
     const activity = weekdays.map((w, d) =>
@@ -428,16 +430,7 @@ export function overview(period: Period, shopName: string) {
                 seed + 70,
             ),
         ),
-        funnels: funnels.map((f) => ({
-            key: f.key,
-            label: f.label,
-            steps: f.steps.map((label, i) => ({
-                label,
-                value: now[f.key][i],
-                previous: then[f.key][i],
-                seconds: i ? f.seconds[i - 1] * (0.9 + 0.2 * random(seed + 80 + i)) : undefined,
-            })),
-        })),
+        funnels: { store: funnel('store'), checkout: funnel('checkout'), search: funnel('search') },
         vitals: vitals(shop, seed),
         speed: speedBuckets.map(({ above, upTo, share, conversion }, i): SpeedBucket => {
             const visits = Math.round(current.visitors * share);

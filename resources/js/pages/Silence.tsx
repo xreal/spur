@@ -1,6 +1,7 @@
 import { Form, usePage } from '@inertiajs/react';
-import { BellOff, Check } from 'lucide-react';
+import { BellOff } from 'lucide-react';
 import CardPage from '@/components/CardPage';
+import Notice from '@/components/Notice';
 
 type Props = {
     site: string;
@@ -20,19 +21,15 @@ export default function Silence({ site, headline, detail, silence, until, over, 
     return (
         <CardPage title={headline} documentTitle={'Silence · ' + site} intro={detail} footer={site}>
             {over ? (
-                <p className="silence-state" role="status">
-                    <Check />
-                    This alert is already over. There is nothing to silence.
-                </p>
+                <Notice>This alert is already over. There is nothing to silence.</Notice>
             ) : (
                 <>
                     {silencedUntil && (
-                        <p className="silence-state" role="status">
-                            <Check />
+                        <Notice>
                             Silenced until {silencedUntil}. You hear once then, whether it is over or still going on.
-                        </p>
+                        </Notice>
                     )}
-                    <Form action={url} method="post" options={{ preserveScroll: true }} className="card-form">
+                    <Form action={url} method="post" options={{ preserveScroll: true }} className="form">
                         {({ processing }) => (
                             <button type="submit" className="control primary" disabled={processing}>
                                 <BellOff />

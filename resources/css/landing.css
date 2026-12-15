@@ -1,5 +1,4 @@
 .landing {
-    color-scheme: light;
     --purple: oklch(55% 0.238 286);
     --wash: oklch(96% 0.023 286);
     --width: min(1120px, 91%);

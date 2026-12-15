@@ -37,7 +37,7 @@ export default function SiteCreate({ organizations, onTeam, hasSites, currencies
                     action={`/organizations/${organization}/sites`}
                     method="post"
                     transform={siteData}
-                    className="card-form"
+                    className="form"
                 >
                     {({ errors, processing }) => (
                         <>

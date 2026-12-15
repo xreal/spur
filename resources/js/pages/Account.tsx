@@ -1,9 +1,11 @@
 import { Form, Head, router, usePage } from '@inertiajs/react';
-import { Check, KeyRound, LogOut, ShieldCheck, ShieldOff } from 'lucide-react';
+import { KeyRound, LogOut, ShieldCheck, ShieldOff } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { accountLayout } from '@/account/AccountLayout';
 import type { AuthProps, SignedIn } from '@/auth/user';
+import CopyButton from '@/components/CopyButton';
 import Field from '@/components/Field';
+import Notice from '@/components/Notice';
 import Panel from '@/components/Panel';
 
 type TwoFactor = {
@@ -19,19 +21,14 @@ export default function Account({ auth, status, twoFactor }: Props) {
     // The route lets only signed-in people through.
     const user = auth.user as SignedIn;
     return (
-        <main className="content account">
+        <main className="content narrow">
             <Head title="Account" />
-            {status && (
-                <p className="account-status" role="status">
-                    <Check />
-                    {status}
-                </p>
-            )}
+            <Notice>{status}</Notice>
             <Profile user={user} />
             <Password email={user.email} />
             <TwoFactorPanel state={twoFactor} />
             <Panel title="Devices">
-                <div className="account-row">
+                <div className="ask">
                     <p>Signed in on a shared or lost computer? End every session but this one.</p>
                     <Confirm action="/account/sessions" method="delete" bag="sessions" label="Sign out other devices">
                         <LogOut />
@@ -55,7 +52,7 @@ function Profile({ user }: { user: SignedIn }) {
                 errorBag="profile"
                 options={{ preserveScroll: true }}
                 resetOnSuccess={['current_password']}
-                className="account-form"
+                className="form"
             >
                 {({ errors, processing }) => (
                     <>
@@ -110,7 +107,7 @@ function Password({ email }: { email: string }) {
                 options={{ preserveScroll: true }}
                 resetOnSuccess
                 resetOnError
-                className="account-form"
+                className="form"
             >
                 {({ errors, processing }) => (
                     <>
@@ -139,7 +136,7 @@ function Password({ email }: { email: string }) {
                             </Field>
                         </div>
                         <footer>
-                            <p className="account-note">Changing it signs you out on your other devices.</p>
+                            <small>Changing it signs you out on your other devices.</small>
                             <button type="submit" className="control primary" disabled={processing}>
                                 Change password
                             </button>
@@ -157,15 +154,15 @@ function TwoFactorPanel({ state }: { state: TwoFactor }) {
 
     if (state.setup) {
         return (
-            <Panel title="Two-factor sign-in" className="two-factor">
+            <Panel title="Two-factor sign-in">
                 <TwoFactorSetup setup={state.setup} />
             </Panel>
         );
     }
     if (!state.enabled) {
         return (
-            <Panel title="Two-factor sign-in" className="two-factor">
-                <div className="account-row">
+            <Panel title="Two-factor sign-in">
+                <div className="ask">
                     <p>
                         <ShieldOff />
                         Off. Ask for a code from an authenticator app after the password, so a leaked password alone
@@ -180,9 +177,9 @@ function TwoFactorPanel({ state }: { state: TwoFactor }) {
     }
 
     return (
-        <Panel title="Two-factor sign-in" className="two-factor">
+        <Panel title="Two-factor sign-in">
             {codes && <RecoveryCodes codes={codes} />}
-            <div className="account-row">
+            <div className="ask">
                 <p>
                     <ShieldCheck className="on" />
                     On. Signing in asks for a code from your authenticator app.{' '}
@@ -220,7 +217,7 @@ function TwoFactorSetup({ setup }: { setup: Setup }) {
             errorBag="twoFactor"
             options={{ preserveScroll: true }}
             resetOnError
-            className="account-form"
+            className="form"
         >
             {({ errors, processing }) => (
                 <>
@@ -236,7 +233,7 @@ function TwoFactorSetup({ setup }: { setup: Setup }) {
                             />
                             On this phone, open <a href={setup.uri}>the setup link</a> instead. Or add the account by
                             hand with this key:
-                            <code className="secret" aria-label="Setup key">
+                            <code className="code-block setup-key" aria-label="Setup key">
                                 {grouped(setup.secret)}
                             </code>
                         </li>
@@ -286,13 +283,7 @@ function RecoveryCodes({ codes }: { codes: string[] }) {
                     </li>
                 ))}
             </ol>
-            <button
-                type="button"
-                className="control"
-                onClick={() => void navigator.clipboard?.writeText(codes.join('\n'))}
-            >
-                Copy all
-            </button>
+            <CopyButton text={codes.join('\n')} label="Copy all" />
         </section>
     );
 }

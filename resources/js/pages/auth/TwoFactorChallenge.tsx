@@ -16,7 +16,7 @@ export default function TwoFactorChallenge() {
             }
             footer={<Link href="/login">Start over</Link>}
         >
-            <Form action="/two-factor-challenge" method="post" resetOnError className="card-form">
+            <Form action="/two-factor-challenge" method="post" resetOnError className="form">
                 {({ errors, processing }) => (
                     <>
                         <Field label={recovery ? 'Recovery code' : 'Code'} error={errors.code}>

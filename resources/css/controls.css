@@ -1,0 +1,207 @@
+/* Everything pressable shares one height, one radius and one label size, so neighbours always line up. */
+.control,
+.icon,
+.nav-item,
+.option,
+.compare,
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: var(--target);
+    border-radius: var(--radius-control);
+    line-height: 1.35;
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-medium);
+}
+.control,
+.icon,
+.chip {
+    justify-content: center;
+    white-space: nowrap;
+}
+.control {
+    padding: 6px 11px;
+    background: var(--raised);
+    border: 1px solid var(--edge);
+    box-shadow: var(--drop);
+    color: var(--ink);
+    letter-spacing: -0.012em;
+}
+.control svg {
+    color: var(--secondary);
+}
+.control.primary {
+    background: var(--ink);
+    color: var(--surface);
+    border-color: var(--ink);
+}
+.control.primary svg {
+    color: inherit;
+}
+.control.danger {
+    color: var(--negative);
+    border-color: color-mix(in oklch, var(--negative) 40%, var(--edge));
+}
+.icon {
+    min-width: var(--target);
+    color: var(--muted);
+}
+.icon[aria-pressed='true'] .lucide-star {
+    fill: var(--warning);
+    color: var(--warning);
+}
+.chip,
+.control[aria-pressed='true'] {
+    color: var(--ink);
+    background: var(--pressed);
+}
+.chip {
+    padding-inline: 10px;
+    gap: 6px;
+    color: var(--secondary);
+}
+.chip strong {
+    color: var(--ink);
+    font-weight: var(--font-weight-semibold);
+}
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+/* One choice out of a few, all of them in view. */
+.segmented {
+    display: inline-flex;
+    padding: 3px;
+    gap: 2px;
+    border-radius: var(--radius-control);
+    background: var(--track);
+}
+.segmented button {
+    min-height: calc(var(--target) - 6px);
+    padding-inline: 10px;
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-medium);
+    letter-spacing: -0.012em;
+    color: var(--muted);
+    white-space: nowrap;
+}
+.segmented button[aria-pressed='true'] {
+    background: var(--raised);
+    color: var(--ink);
+    box-shadow:
+        0 0 0 1px light-dark(#14142012, #ffffff14),
+        var(--drop);
+}
+
+.search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 208px;
+    min-width: 0;
+    height: var(--target);
+    padding-inline: 10px;
+    border: 1px solid var(--edge);
+    border-radius: var(--radius-control);
+    background: var(--raised);
+    box-shadow: var(--drop);
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-normal);
+    color: var(--muted);
+}
+.search input {
+    min-width: 0;
+    width: 100%;
+    color: var(--ink);
+}
+.search:focus-within {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
+}
+.search input:focus {
+    outline-color: transparent;
+}
+.search input::placeholder {
+    color: var(--muted);
+}
+
+/* What narrows a screen: what is in force first, then the controls. Nothing to filter yet, no empty row. */
+.filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.filter-bar:empty {
+    display: none;
+}
+.filter-bar .search {
+    flex: 0 1 240px;
+    min-width: min(100%, 180px);
+}
+
+/* A word on how something stands; the dot carries the verdict, the words stay readable without it. */
+.status {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-medium);
+    color: var(--secondary);
+    white-space: nowrap;
+}
+.status::before {
+    content: '';
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--tone);
+}
+.status:not([data-tone]) {
+    --tone: var(--muted);
+}
+
+/* A label for what is in reach below it: a menu, a group of screens. */
+.caption {
+    font-size: var(--text-xs);
+    color: var(--muted);
+    font-weight: var(--font-weight-medium);
+    padding: 6px 10px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    :is(.icon, .control, .nav-item, .chip):not(:disabled):hover {
+        background-color: var(--hover);
+        color: var(--ink);
+    }
+    .control.primary:hover {
+        background: color-mix(in oklch, var(--ink) 86%, var(--surface));
+        color: var(--surface);
+    }
+    .control.danger:hover {
+        background: color-mix(in oklch, var(--negative) 10%, var(--surface));
+        color: var(--negative);
+    }
+    .segmented button:not([aria-pressed='true'], :disabled):hover {
+        color: var(--ink);
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .icon,
+    .control,
+    .nav-item {
+        transition:
+            transform var(--quick) var(--ease-out),
+            background-color var(--quick) var(--ease-out);
+    }
+    :is(.control, .icon, .nav-item):not(:disabled):active {
+        transform: scale(0.98);
+        transition-duration: var(--press);
+    }
+}

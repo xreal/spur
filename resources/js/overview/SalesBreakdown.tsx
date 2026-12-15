@@ -32,7 +32,7 @@ export default function SalesBreakdown({ pulse, compare }: { pulse: Pulse; compa
     const format = (value: number, sign?: '−') => (sign && value !== 0 ? sign + money(value) : money(value));
     return (
         <Panel title="Sales">
-            <table className="sales-breakdown">
+            <table className="figures">
                 {before && (
                     <thead>
                         <tr>
@@ -47,7 +47,7 @@ export default function SalesBreakdown({ pulse, compare }: { pulse: Pulse; compa
                         <tr key={label} data-total={total}>
                             <th scope="row">{label}</th>
                             <td>{format(value(current), sign)}</td>
-                            {before && <td>{format(value(before), sign)}</td>}
+                            {before && <td className="quiet">{format(value(before), sign)}</td>}
                         </tr>
                     ))}
                 </tbody>
