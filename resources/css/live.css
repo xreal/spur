@@ -1,10 +1,121 @@
-/* Live: refreshed in place, so nothing may jump while figures come and go. */
+/* Live: right now, independent of the reporting period. */
+.live {
+    display: grid;
+    grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.1fr) minmax(0, 1.1fr);
+}
+.live > * {
+    min-width: 0;
+    padding: 14px var(--inset);
+}
+.live > * + * {
+    border-inline-start: 1px solid var(--line);
+}
+.live h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--positive);
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--positive) 18%, transparent);
+}
+.live-figure {
+    margin-block-start: 10px;
+    color: var(--muted);
+    font-size: var(--text-sm);
+}
+.live-figure strong {
+    color: var(--ink);
+    font-size: var(--text-2xl);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: -0.03em;
+    margin-inline-end: 6px;
+    font-variant-numeric: proportional-nums;
+}
+.live-carts {
+    color: var(--secondary);
+    font-size: var(--text-sm);
+    margin-block: 2px 16px;
+}
+.live h3 {
+    margin-block-end: 8px;
+    color: var(--muted);
+    font-size: var(--text-xs);
+    font-weight: var(--font-weight-normal);
+    letter-spacing: 0;
+}
+/* The list's own heading stands on the line of the headings beside it. */
+.live .bar-list {
+    margin-block-start: -8px;
+    padding: 0;
+}
+.live .panel-message {
+    padding: 0;
+}
+.live-recent h3 {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+.live-recent h3 span {
+    color: var(--muted);
+    white-space: nowrap;
+}
+.live-recent dl {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-block: 4px 14px;
+}
+.live-recent dt {
+    color: var(--muted);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+}
+/* Change sits under the value, so three figures of different length stay on one baseline. */
+.live-recent dd {
+    display: grid;
+    justify-items: start;
+    gap: 2px;
+    font-size: var(--text-lg);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: -0.02em;
+}
+.live-recent dd .delta {
+    letter-spacing: 0;
+}
+.live-recent .legend {
+    margin-block-end: 6px;
+}
+@container (width < 980px) {
+    .live {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+    .live-recent {
+        grid-column: 1 / -1;
+        border-block-start: 1px solid var(--line);
+        border-inline-start: 0;
+    }
+}
+@container (width < 600px) {
+    .live {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .live > * + * {
+        border-inline-start: 0;
+        border-block-start: 1px solid var(--line);
+    }
+}
+
 .live-pill {
     padding-inline: 10px;
 }
 .live-updated {
     color: var(--muted);
-    font-size: 12.5px;
+    font-size: var(--text-xs);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }

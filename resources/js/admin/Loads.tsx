@@ -1,7 +1,7 @@
-import { Deferred, router } from '@inertiajs/react';
-import { RotateCw } from 'lucide-react';
+import { Deferred } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { PanelMessage } from '@/components/Panel';
+import Retry from '@/components/Retry';
 
 /** Each panel family loads on its own: a placeholder of its final size first, a retry if its read failed. */
 export default function Loads({
@@ -28,14 +28,7 @@ export default function Loads({
                 placeholder(
                     <>
                         <span role="alert">{title} could not be loaded.</span>
-                        <button
-                            className="control"
-                            disabled={reloading}
-                            onClick={() => router.reload({ only: [prop] })}
-                        >
-                            <RotateCw />
-                            Try again
-                        </button>
+                        <Retry prop={prop} busy={reloading} />
                     </>,
                 )
             }
@@ -45,7 +38,7 @@ export default function Loads({
     );
 }
 
-/** A part of a panel that loads on its own, such as a tab: its message waits in place of the list, never a card. */
+/** The body of a panel that loads on its own: its message waits in place of the list, never a card. */
 export function Pending({ prop, ready, children }: { prop: string; ready: boolean; children: ReactNode }) {
     const waiting = (
         <PanelMessage>
@@ -59,13 +52,7 @@ export function Pending({ prop, ready, children }: { prop: string; ready: boolea
             rescue={({ reloading }) => (
                 <PanelMessage>
                     <span role="alert">Could not be loaded.</span>
-                    <button
-                        className="inline-action"
-                        disabled={reloading}
-                        onClick={() => router.reload({ only: [prop] })}
-                    >
-                        Try again
-                    </button>
+                    <Retry prop={prop} busy={reloading} />
                 </PanelMessage>
             )}
         >

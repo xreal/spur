@@ -1,0 +1,171 @@
+/* A form: fields one under another, then a footer with what to know at its start and what to press at its end. */
+.form {
+    display: grid;
+    gap: 14px;
+}
+:is(.panel, .modal) > .form {
+    padding: var(--inset);
+}
+/* Two forms in one panel read as one until the second footer. */
+.form + .form {
+    padding-block-start: 0;
+}
+.form fieldset {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+}
+.form footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: end;
+    gap: 8px;
+}
+/* What to know, or the way to delete, keeps to the start. */
+.form footer > :is(small, p, div) {
+    margin-inline-end: auto;
+}
+.form footer > :is(small, p) {
+    color: var(--muted);
+    font-size: var(--text-xs);
+    text-wrap: pretty;
+}
+
+.field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 6px;
+    min-width: 0;
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-medium);
+    color: var(--secondary);
+}
+.field :is(input, select) {
+    min-block-size: var(--target);
+    padding-inline: 10px;
+    border: 1px solid var(--edge);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-normal);
+    box-shadow: var(--drop);
+}
+.field input:disabled {
+    background: var(--track);
+    color: var(--muted);
+}
+.field select:disabled,
+.field input:read-only {
+    color: var(--secondary);
+}
+.field input::placeholder {
+    color: var(--muted);
+}
+.field :is(input, select):focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
+}
+/* The file picker sits inside the field like any other value, its button centred. */
+.field input[type='file'] {
+    padding: 3px;
+    line-height: calc(var(--target) - 8px);
+}
+.field input::file-selector-button {
+    block-size: calc(var(--target) - 8px);
+    margin-inline-end: 10px;
+    padding-inline: 10px;
+    border: 0;
+    border-radius: var(--radius-xs);
+    background: var(--track);
+    color: var(--ink);
+    font: inherit;
+    font-weight: var(--font-weight-medium);
+    cursor: pointer;
+}
+.field small {
+    color: var(--muted);
+    font-size: var(--text-xs);
+    font-weight: var(--font-weight-normal);
+    white-space: pre-line;
+    text-wrap: pretty;
+}
+.field[data-invalid] :is(input, select) {
+    border-color: var(--negative);
+}
+.field[data-invalid] small {
+    color: var(--negative);
+}
+.field-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--field, 220px)), 1fr));
+    gap: 14px 12px;
+}
+
+/* Short values, such as a method or a status code, share one line. */
+.field-row[data-short] {
+    --field: 110px;
+}
+
+/* A checkbox with its label and why it matters beside it, not stacked like a text field. */
+.field-check {
+    display: flex;
+    align-items: start;
+    gap: 9px;
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-medium);
+    color: var(--secondary);
+}
+.field-check input {
+    margin-block-start: 3px;
+    accent-color: var(--ink);
+}
+.field-check span {
+    display: grid;
+    gap: 2px;
+}
+.field-check small {
+    color: var(--muted);
+    font-size: var(--text-xs);
+    font-weight: var(--font-weight-normal);
+}
+
+/* A choice among fields is as wide as they are. */
+.field .segmented button {
+    flex: 1;
+}
+
+/* Copied, never typed: monospace, its button beside it. */
+.copy-field {
+    display: flex;
+    gap: 8px;
+}
+.copy-field input {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+}
+
+/* One chevron for every select, with room to breathe; the native arrow hugs the border. */
+select:not([multiple]) {
+    appearance: none;
+    padding-inline: 10px 30px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23868893' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 14px;
+    text-overflow: ellipsis;
+}
+
+/* iOS zooms into a field set smaller than 16px and stays zoomed. */
+@media (any-pointer: coarse), (width < 768px) {
+    input,
+    select,
+    textarea,
+    .field :is(input, select) {
+        font-size: 16px;
+    }
+}

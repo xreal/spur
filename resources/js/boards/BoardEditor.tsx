@@ -1,8 +1,10 @@
 import { router } from '@inertiajs/react';
-import { Check, Pencil, Plus, RotateCw, Trash2, X } from 'lucide-react';
+import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import ConfirmDelete from '@/components/ConfirmDelete';
 import Field from '@/components/Field';
 import { PanelMessage } from '@/components/Panel';
+import Retry from '@/components/Retry';
 import Arrange from './Arrange';
 import { readsAlike, type WidgetDraft } from './catalog';
 import type { Placed } from './layout';
@@ -34,7 +36,6 @@ export default function BoardEditor({ board, url, unitUrl, pickers, preview, onC
         session: 0,
     });
     const [saving, setSaving] = useState(false);
-    const [deleting, setDeleting] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     // Errors name widgets by their place in the request; this keeps the ids that were sent in that order.
     const [sent, setSent] = useState<string[]>([]);
@@ -115,22 +116,19 @@ export default function BoardEditor({ board, url, unitUrl, pickers, preview, onC
                     </span>
                 </div>
                 <div className="actions">
-                    {deleting ? (
-                        <span className="confirm-delete" role="group" aria-label="Delete this board?">
-                            <button className="control danger" onClick={() => router.delete(url)}>
-                                Delete for the team
+                    <ConfirmDelete
+                        question="Delete this board?"
+                        action="Delete for the team"
+                        onConfirm={() => router.delete(url)}
+                    >
+                        {(ask) => (
+                            <button className="control" onClick={ask}>
+                                <Trash2 />
+                                Delete board
                             </button>
-                            <button className="control" onClick={() => setDeleting(false)}>
-                                Keep
-                            </button>
-                        </span>
-                    ) : (
-                        <button className="control" onClick={() => setDeleting(true)}>
-                            <Trash2 />
-                            Delete board
-                        </button>
-                    )}
-                    {add}
+                        )}
+                    </ConfirmDelete>
+                    {draft.length > 0 && add}
                     <button className="control" disabled={saving} onClick={onClose}>
                         <X />
                         Cancel
@@ -142,16 +140,14 @@ export default function BoardEditor({ board, url, unitUrl, pickers, preview, onC
                 </div>
             </div>
             {errors.widgets && (
-                <p className="board-error" role="alert">
+                <p className="error" role="alert">
                     {errors.widgets}
                 </p>
             )}
             {pickers.failed && !pickers.editor && (
-                <p className="board-error" role="alert">
+                <p className="error" role="alert">
                     The metrics could not be loaded.
-                    <button className="inline-action" onClick={pickers.load}>
-                        <RotateCw size={13} /> Try again
-                    </button>
+                    <Retry onClick={pickers.load} />
                 </p>
             )}
             {draft.length ? (
@@ -185,7 +181,7 @@ export default function BoardEditor({ board, url, unitUrl, pickers, preview, onC
                     {(widget) => (
                         <>
                             {errorOf(widget) && (
-                                <p className="widget-error" role="alert">
+                                <p className="error" role="alert">
                                     {errorOf(widget)}
                                 </p>
                             )}

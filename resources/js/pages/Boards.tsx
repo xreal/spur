@@ -3,6 +3,7 @@ import { LayoutDashboard, Plus } from 'lucide-react';
 import { adminLayout } from '@/admin/AdminShell';
 import { screenUrl, type AdminProps } from '@/admin/scope';
 import Field from '@/components/Field';
+import PageHeading from '@/components/PageHeading';
 import Panel, { PanelMessage } from '@/components/Panel';
 import { number } from '@/lib/format';
 
@@ -16,20 +17,18 @@ export default function Boards({ site, base, manages, boards }: Props) {
     return (
         <main className="content">
             <Head title={'Boards · ' + site.name} />
-            <div className="page-heading">
-                <p className="summary">
-                    Boards of the team&apos;s own: the metrics and events that matter to this shop, on one page.
-                </p>
-            </div>
+            <PageHeading summary="Boards of the team’s own: the metrics and events that matter to this shop, on one page." />
             <Panel title="Boards">
                 {boards.length ? (
-                    <ul className="board-list">
+                    <ul className="rows">
                         {boards.map((board) => (
                             <li key={board.id}>
-                                <Link href={screenUrl(base, 'boards/' + board.id, url)}>
+                                <Link className="row" href={screenUrl(base, 'boards/' + board.id, url)}>
                                     <LayoutDashboard />
-                                    <strong>{board.name}</strong>
-                                    <span>{widgetCount(board.widgets)}</span>
+                                    <span className="row-name">
+                                        <strong>{board.name}</strong>
+                                    </span>
+                                    <span className="row-aside">{widgetCount(board.widgets)}</span>
                                 </Link>
                             </li>
                         ))}
@@ -45,7 +44,7 @@ export default function Boards({ site, base, manages, boards }: Props) {
                     (boards.length < maxBoards ? (
                         <NewBoard action={`/admin/${site.id}/boards`} />
                     ) : (
-                        <p className="board-list-note">Keep at most {maxBoards} boards; delete one to start another.</p>
+                        <p className="panel-foot">Keep at most {maxBoards} boards; delete one to start another.</p>
                     ))}
             </Panel>
         </main>
@@ -57,7 +56,7 @@ const widgetCount = (count: number) => (count === 1 ? '1 widget' : number(count)
 
 function NewBoard({ action }: { action: string }) {
     return (
-        <Form action={action} method="post" className="new-board">
+        <Form action={action} method="post" className="form new-board">
             {({ errors, processing }) => (
                 <>
                     <Field label="New board" error={errors.name}>

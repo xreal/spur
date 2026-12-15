@@ -12,7 +12,7 @@ import {
     type MonitorUptime,
 } from '@/admin/health';
 import Panel, { PanelMessage } from '@/components/Panel';
-import { formatDay, number } from '@/lib/format';
+import { formatDay, formatMoment, number } from '@/lib/format';
 import { parseDay } from '@/lib/period';
 
 /** Availability to two decimals, rounded down: 99.999% is not 100%. Without checks there is none. */
@@ -62,7 +62,7 @@ export function Monitors({
     empty: ReactNode;
 }) {
     return (
-        <Panel title="Uptime" className="uptime" aside={aside}>
+        <Panel title="Uptime" aside={aside}>
             {monitors.length ? (
                 <ul className="monitors">
                     {monitors.map((monitor) => (
@@ -103,7 +103,7 @@ function MonitorRow({
     return (
         <li className="monitor" data-paused={!monitor.enabled}>
             <div className="monitor-head">
-                <div className="monitor-name">
+                <div className="row-name">
                     <strong>{monitor.name}</strong>
                     <span className="monitor-url">{monitor.url}</span>
                 </div>
@@ -119,7 +119,7 @@ function MonitorRow({
                     </span>
                 </div>
             )}
-            <dl className="monitor-facts">
+            <dl className="facts" data-short>
                 <Fact label="24 hours">{loaded ? availability(uptime?.day ?? none) : '…'}</Fact>
                 <Fact label="30 days">{loaded ? availability(uptime?.month ?? none) : '…'}</Fact>
                 <Fact label="90 days">{loaded ? availability(uptime?.quarter ?? none) : '…'}</Fact>
@@ -231,13 +231,12 @@ const causes: Record<Incident['cause'], string> = {
     blocked: 'Private address',
 };
 
-const moment = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-
 export function lasted(from: string, to: number) {
     const minutes = Math.max(1, Math.round((to - Date.parse(from)) / 60000));
     if (minutes < 60) return minutes + ' min';
     const hours = Math.floor(minutes / 60);
-    if (hours < 48) return hours + ' h ' + (minutes % 60) + ' min';
+    const rest = minutes % 60;
+    if (hours < 48) return hours + ' h' + (rest ? ' ' + rest + ' min' : '');
     return Math.floor(hours / 24) + ' days';
 }
 
@@ -255,9 +254,9 @@ export function Incidents({
 }) {
     const names = new Map(monitors.map((m) => [m.id, m.name]));
     return (
-        <Panel title="Incidents" className="incidents">
+        <Panel title="Incidents">
             {incidents.length ? (
-                <table className="incident-list">
+                <table className="log">
                     <caption className="sr-only">Incidents of the last 90 days</caption>
                     <thead>
                         <tr>
@@ -275,13 +274,11 @@ export function Incidents({
                             <tr key={incident.id}>
                                 <th scope="row">{names.get(incident.monitorId)}</th>
                                 <td>
-                                    <span className="incident-cause">
-                                        {causes[incident.cause]}
-                                        {incident.statusCode !== null && ' · ' + incident.statusCode}
-                                    </span>
-                                    <span className="incident-detail">{incident.detail}</span>
+                                    {causes[incident.cause]}
+                                    {incident.statusCode !== null && ' · ' + incident.statusCode}
+                                    <small>{incident.detail}</small>
                                 </td>
-                                <td>{moment.format(Date.parse(incident.startedAt))}</td>
+                                <td>{formatMoment(incident.startedAt)}</td>
                                 <td>
                                     {incident.resolvedAt ? (
                                         lasted(incident.startedAt, Date.parse(incident.resolvedAt))

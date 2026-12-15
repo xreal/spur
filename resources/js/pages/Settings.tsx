@@ -2,7 +2,10 @@ import { Form, Head, Link } from '@inertiajs/react';
 import { Plug, Plus } from 'lucide-react';
 import { adminLayout } from '@/admin/AdminShell';
 import type { AdminProps } from '@/admin/scope';
+import Notice from '@/components/Notice';
+import PageHeading from '@/components/PageHeading';
 import Panel from '@/components/Panel';
+import { formatMoment } from '@/lib/format';
 import useRescued from '@/lib/useRescued';
 import SiteFields, { siteData, type SiteDetails, type SiteOptions } from '@/sites/SiteFields';
 
@@ -14,41 +17,30 @@ type Props = AdminProps &
         status?: string;
     };
 
-const when = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-
 export default function Settings({ site, base, manages, details, tracking, status, currencies, retention }: Props) {
     return (
-        <main className="content settings">
+        <main className="content narrow">
             <Head title={'Settings · ' + site.name} />
-            <div className="page-heading">
-                <p className="summary">
-                    <FirstEvent tracking={tracking} />
-                </p>
-                <div className="actions">
-                    {manages && (
-                        <Link className="control" href="/sites/create">
-                            <Plus />
-                            Add a site
-                        </Link>
-                    )}
-                    <Link className="control" href={base + '/connect'}>
-                        <Plug />
-                        Connect shop
+            <PageHeading summary={<FirstEvent tracking={tracking} />}>
+                {manages && (
+                    <Link className="control" href="/sites/create">
+                        <Plus />
+                        Add a site
                     </Link>
-                </div>
-            </div>
-            {status && (
-                <p className="settings-status" role="status">
-                    {status}
-                </p>
-            )}
-            <Panel title="Site" className="site-details">
+                )}
+                <Link className="control" href={base + '/connect'}>
+                    <Plug />
+                    Connect shop
+                </Link>
+            </PageHeading>
+            <Notice>{status}</Notice>
+            <Panel title="Site">
                 <Form
                     action={`/admin/${site.id}/settings`}
                     method="put"
                     transform={siteData}
                     options={{ preserveScroll: true }}
-                    className="settings-form"
+                    className="form"
                 >
                     {({ errors, processing }) => (
                         <fieldset disabled={!manages}>
@@ -84,8 +76,7 @@ function FirstEvent({ tracking }: { tracking?: { lastHour: string | null } }) {
         );
     return (
         <>
-            <strong>Events arrive.</strong> The latest came in the hour from{' '}
-            {when.format(Date.parse(tracking.lastHour))}.
+            <strong>Events arrive.</strong> The latest came in the hour from {formatMoment(tracking.lastHour)}.
         </>
     );
 }

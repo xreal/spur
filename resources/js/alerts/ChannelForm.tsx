@@ -1,8 +1,8 @@
-import { Dialog } from '@base-ui/react/dialog';
 import { Form, router } from '@inertiajs/react';
-import { X } from 'lucide-react';
 import { useState } from 'react';
+import ConfirmDelete from '@/components/ConfirmDelete';
 import Field from '@/components/Field';
+import Modal from '@/components/Modal';
 import { kinds, type Channel, type ChannelKind } from './types';
 
 /**
@@ -23,20 +23,9 @@ export default function ChannelForm({
     action: (channel?: Channel) => string;
 }) {
     return (
-        <Dialog.Root open={open} onOpenChange={(next) => !next && close()}>
-            <Dialog.Portal>
-                <Dialog.Backdrop className="backdrop" />
-                <Dialog.Popup className="floating monitor-dialog">
-                    <header>
-                        <Dialog.Title>{channel ? 'Edit channel' : 'Send alerts to'}</Dialog.Title>
-                        <Dialog.Close className="icon" aria-label="Close">
-                            <X />
-                        </Dialog.Close>
-                    </header>
-                    <Fieldset key={channel?.id ?? 'new'} channel={channel} close={close} action={action} />
-                </Dialog.Popup>
-            </Dialog.Portal>
-        </Dialog.Root>
+        <Modal title={channel ? 'Edit channel' : 'Send alerts to'} open={open} close={close}>
+            <Fieldset key={channel?.id ?? 'new'} channel={channel} close={close} action={action} />
+        </Modal>
     );
 }
 
@@ -50,7 +39,6 @@ function Fieldset({
     action: (channel?: Channel) => string;
 }) {
     const [kind, setKind] = useState<ChannelKind>(channel?.kind ?? 'email');
-    const [deleting, setDeleting] = useState(false);
 
     return (
         <Form
@@ -59,7 +47,7 @@ function Fieldset({
             options={{ only: ['channels', 'errors'], preserveScroll: true }}
             transform={(data) => ({ ...data, digest: data.digest === 'on' })}
             onSuccess={close}
-            className="monitor-form"
+            className="form"
         >
             {({ errors, processing }) => (
                 <>
@@ -118,31 +106,27 @@ function Fieldset({
                         </span>
                     </label>
                     <footer>
-                        {channel &&
-                            (deleting ? (
-                                <span className="confirm-delete" role="group" aria-label="Delete this channel?">
-                                    <button
-                                        type="button"
-                                        className="control danger"
-                                        onClick={() =>
-                                            router.delete(action(channel), {
-                                                only: ['channels'],
-                                                preserveScroll: true,
-                                                onSuccess: close,
-                                            })
-                                        }
-                                    >
-                                        Delete channel
-                                    </button>
-                                    <button type="button" className="control" onClick={() => setDeleting(false)}>
-                                        Keep
-                                    </button>
-                                </span>
-                            ) : (
-                                <button type="button" className="control" onClick={() => setDeleting(true)}>
-                                    Delete
-                                </button>
-                            ))}
+                        {channel && (
+                            <div>
+                                <ConfirmDelete
+                                    question="Delete this channel?"
+                                    action="Delete channel"
+                                    onConfirm={() =>
+                                        router.delete(action(channel), {
+                                            only: ['channels'],
+                                            preserveScroll: true,
+                                            onSuccess: close,
+                                        })
+                                    }
+                                >
+                                    {(ask) => (
+                                        <button type="button" className="control" onClick={ask}>
+                                            Delete
+                                        </button>
+                                    )}
+                                </ConfirmDelete>
+                            </div>
+                        )}
                         <button type="submit" className="control primary" disabled={processing}>
                             {channel ? 'Save' : 'Add channel'}
                         </button>

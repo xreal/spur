@@ -1,11 +1,16 @@
-import { Form, Head, Link, router, usePoll } from '@inertiajs/react';
-import { ArrowRight, RotateCw } from 'lucide-react';
+import { Form, Head, Link, usePoll } from '@inertiajs/react';
+import { ArrowRight } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { adminLayout } from '@/admin/AdminShell';
 import type { AdminProps } from '@/admin/scope';
 import CopyButton from '@/components/CopyButton';
 import Field from '@/components/Field';
+import Notice from '@/components/Notice';
+import PageHeading from '@/components/PageHeading';
 import Panel from '@/components/Panel';
+import Retry from '@/components/Retry';
+import Segmented from '@/components/Segmented';
+import { formatMoment, formatSecond } from '@/lib/format';
 import useRescued from '@/lib/useRescued';
 
 /** The latest event of the last 30 minutes. */
@@ -35,8 +40,6 @@ const platforms: { value: Platform; label: string }[] = [
 ];
 
 const checkEvery = 3000;
-const clock = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
-const hour = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 /**
  * A calm checklist from a new site to its first event: install the script, watch for the first event, then, if the
@@ -57,18 +60,16 @@ export default function Connect({
     status,
 }: Props) {
     return (
-        <main className="content settings connect">
+        <main className="content narrow">
             <Head title={'Connect shop · ' + site.name} />
-            <div className="page-heading">
-                <p className="summary">
-                    <strong>Connect {domain}</strong> to see its visitors, products and sales here.
-                </p>
-            </div>
-            {status && (
-                <p className="settings-status" role="status">
-                    {status}
-                </p>
-            )}
+            <PageHeading
+                summary={
+                    <>
+                        <strong>Connect {domain}</strong> to see its visitors, products and sales here.
+                    </>
+                }
+            />
+            <Notice>{status}</Notice>
             <Install domain={domain} snippet={snippet} storefrontEnv={storefrontEnv} orbcartEnv={orbcartEnv} />
             {/* The overview defaults to completed days, so the first event shows under today. */}
             <Check
@@ -93,19 +94,7 @@ function Install({
     return (
         <Panel
             title="Install the script"
-            aside={
-                <div className="segmented" role="group" aria-label="Shop system">
-                    {platforms.map((choice) => (
-                        <button
-                            key={choice.value}
-                            aria-pressed={platform === choice.value}
-                            onClick={() => setPlatform(choice.value)}
-                        >
-                            {choice.label}
-                        </button>
-                    ))}
-                </div>
-            }
+            aside={<Segmented label="Shop system" options={platforms} value={platform} onChange={setPlatform} />}
         >
             {platform === 'website' ? (
                 <Copyable text={snippet} label="Copy snippet">
@@ -130,10 +119,8 @@ function Install({
 function Copyable({ text, label, children }: { text: string; label: string; children: ReactNode }) {
     return (
         <div className="copyable">
-            <pre className="snippet-code">
-                <code>{text}</code>
-            </pre>
-            <div className="copyable-note">
+            <pre className="code-block">{text}</pre>
+            <div>
                 <p className="panel-note">{children}</p>
                 <CopyButton text={text} label={label} />
             </div>
@@ -164,8 +151,8 @@ function Check({
 
     const before = tracking?.lastHour;
     return (
-        <Panel title="Check it works" className="connect-check">
-            <div className="connect-status" role="status">
+        <Panel title="Check it works">
+            <div className="ask" role="status">
                 {arrival ? (
                     <p>
                         <span className="status" data-tone="positive">
@@ -173,16 +160,13 @@ function Check({
                         </span>
                         <span>
                             <code>{arrival.path || arrival.name}</code> at{' '}
-                            <time dateTime={arrival.at}>{clock.format(new Date(arrival.at))}</time>
+                            <time dateTime={arrival.at}>{formatSecond(arrival.at)}</time>
                         </span>
                     </p>
                 ) : failed ? (
                     <p>
                         <span>Whether events arrive can’t be checked right now.</span>
-                        <button className="control" onClick={() => router.reload({ only: ['arrival'] })}>
-                            <RotateCw />
-                            Try again
-                        </button>
+                        <Retry prop="arrival" />
                     </p>
                 ) : arrival === undefined ? (
                     <p>Checking for events…</p>
@@ -197,7 +181,7 @@ function Check({
                                 {domain}
                             </a>{' '}
                             in a browser.
-                            {before && <> The latest came in the hour from {hour.format(Date.parse(before))}.</>}
+                            {before && <> The latest came in the hour from {formatMoment(before)}.</>}
                         </span>
                     </p>
                 )}
@@ -206,7 +190,7 @@ function Check({
                     <ArrowRight />
                 </Link>
             </div>
-            <p className="panel-note connect-note">
+            <p className="panel-foot">
                 {waiting ? 'Checking every few seconds. ' : ''}You can come back here any time from Settings.
             </p>
         </Panel>
@@ -220,7 +204,7 @@ function Orders({ siteId, manages, orbcart }: { siteId: number; manages: boolean
                 Revenue comes only from signed server events, never from the browser. OrbCart signs every order and
                 refund it sends.
             </p>
-            <div className="settings-form">
+            <div className="form">
                 <Field label="Webhook URL" hint="Enter it in OrbCart as the endpoint of order and refund events.">
                     <span className="copy-field">
                         <input value={orbcart.url} readOnly onFocus={(event) => event.target.select()} />
@@ -233,7 +217,7 @@ function Orders({ siteId, manages, orbcart }: { siteId: number; manages: boolean
                 method="put"
                 transform={(data) => ({ jwks: data.jwks || null })}
                 options={{ preserveScroll: true }}
-                className="settings-form"
+                className="form"
             >
                 {({ errors, processing }) => (
                     <fieldset disabled={!manages}>

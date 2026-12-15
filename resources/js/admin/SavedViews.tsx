@@ -79,9 +79,7 @@ export default function SavedViews() {
                                 ))}
                             </ul>
                         ) : (
-                            <p className="views-empty">
-                                Save a screen with its filters to come back to it in one click.
-                            </p>
+                            <p>Save a screen with its filters to come back to it in one click.</p>
                         )}
                         <form className="views-form" onSubmit={save}>
                             <label htmlFor="view-name">
@@ -105,7 +103,7 @@ export default function SavedViews() {
                                 </button>
                             </div>
                             {error && (
-                                <p id="view-error" className="views-error" role="alert">
+                                <p id="view-error" className="error" role="alert">
                                     {error}
                                 </p>
                             )}

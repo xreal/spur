@@ -61,7 +61,7 @@ export default function Invitation(props: Props) {
                     from the email again.
                 </p>
             ) : account === 'yours' ? (
-                <Form action={url} method="post" className="card-form">
+                <Form action={url} method="post" className="form">
                     {({ processing }) => (
                         <button type="submit" className="control primary" disabled={processing}>
                             <Check />
@@ -70,12 +70,7 @@ export default function Invitation(props: Props) {
                     )}
                 </Form>
             ) : (
-                <Form
-                    action={url}
-                    method="post"
-                    className="card-form"
-                    resetOnError={['password', 'password_confirmation']}
-                >
+                <Form action={url} method="post" className="form" resetOnError={['password', 'password_confirmation']}>
                     {({ errors, processing }) => (
                         <>
                             <Field label="Email" hint="The invitation is for this address.">

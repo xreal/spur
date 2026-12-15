@@ -91,7 +91,7 @@ function Drawn({ widget, current, previous, formats }: Drawing) {
             );
         case 'table':
             return (
-                <table className="query-table">
+                <table className="figures">
                     <caption className="sr-only">{widget.title}</caption>
                     <thead>
                         <tr>

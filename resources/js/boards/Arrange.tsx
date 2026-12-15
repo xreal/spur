@@ -9,6 +9,7 @@ import {
     type ReactNode,
     type SetStateAction,
 } from 'react';
+import Segmented from '@/components/Segmented';
 import { Grid } from './Grid';
 import { change, move, sizes, type Placed } from './layout';
 
@@ -99,21 +100,12 @@ export default function Arrange<W extends Placed>({ widgets, onChange, title, hi
                                 <GripVertical />
                             </button>
                             <span className="widget-title">{title(widget)}</span>
-                            <div className="segmented" role="group" aria-label={'Width of ' + title(widget)}>
-                                {sizes.map((size) => (
-                                    <button
-                                        key={size.value}
-                                        title={size.name}
-                                        aria-label={size.name}
-                                        aria-pressed={widget.size === size.value}
-                                        onClick={() =>
-                                            onChange((list) => change(list, widget.id, { size: size.value }))
-                                        }
-                                    >
-                                        {size.label}
-                                    </button>
-                                ))}
-                            </div>
+                            <Segmented
+                                label={'Width of ' + title(widget)}
+                                options={sizes}
+                                value={widget.size}
+                                onChange={(size) => onChange((list) => change(list, widget.id, { size }))}
+                            />
                             {controls(widget)}
                         </div>
                         {children(widget)}

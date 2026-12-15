@@ -17,7 +17,7 @@ import Cohort from '@/charts/Cohort';
 import Heatmap from '@/charts/Heatmap';
 import { swatch } from '@/charts/palette';
 import SegmentedBar from '@/charts/SegmentedBar';
-import Panel, { PanelMessage, TabbedPanel } from '@/components/Panel';
+import Panel, { PanelMessage } from '@/components/Panel';
 import { moneyIn, number, percent } from '@/lib/format';
 import { parseDay, shift } from '@/lib/period';
 import { weekdayNames, type Overview } from './demo';
@@ -42,7 +42,7 @@ export function RevenueByChannel({ revenue }: { revenue: ChannelRevenue }) {
     const whole = totals.reduce((a, b) => a + b, 0);
     const title = measureName(revenue.netSales) + ' by channel';
     return (
-        <Panel title={title} className="channel-revenue">
+        <Panel title={title}>
             {series.length ? (
                 <div className="split-chart">
                     <ChartSlot height={210}>
@@ -76,20 +76,12 @@ export function RevenueByChannel({ revenue }: { revenue: ChannelRevenue }) {
     );
 }
 
-export function Acquisition({
-    channels,
-    referrers,
-    campaigns,
-}: Record<'channels' | 'referrers' | 'campaigns', Sources>) {
+/** One way to look at where visits come from, in its first figures. */
+export function TopSources({ title, sources }: { title: string; sources: Sources }) {
     return (
-        <TabbedPanel
-            label="Acquisition"
-            tabs={[
-                { value: 'channels', label: 'Channels', content: <SourceList sources={channels} brief /> },
-                { value: 'referrers', label: 'Referrers', content: <SourceList sources={referrers} brief /> },
-                { value: 'campaigns', label: 'Campaigns', content: <SourceList sources={campaigns} brief /> },
-            ]}
-        />
+        <Panel title={title}>
+            <SourceList sources={sources} brief />
+        </Panel>
     );
 }
 
@@ -145,30 +137,27 @@ export function TopProducts({ products, open }: { products: ProductActivity[]; o
     );
 }
 
-/** Who visits, in the server's shape: countries ranked by visits, and the split of devices with their conversion. */
-export function Audience({ countries, devices }: { countries: Segments; devices: Segments }) {
+export function Countries({ countries }: { countries: Segments }) {
     return (
-        <TabbedPanel
-            label="Audience"
-            tabs={[
-                { value: 'countries', label: 'Countries', content: <SegmentList segments={countries} brief /> },
-                {
-                    value: 'devices',
-                    label: 'Devices',
-                    content: (
-                        <SegmentedBar
-                            label="Visits by device"
-                            segments={devices.rows.map((d) => ({
-                                key: d.key,
-                                label: deviceName(d.key),
-                                value: d.visits.count,
-                                detail: percent(conversion(d.visits) ?? 0) + ' conversion',
-                            }))}
-                        />
-                    ),
-                },
-            ]}
-        />
+        <Panel title="Countries">
+            <SegmentList segments={countries} brief />
+        </Panel>
+    );
+}
+
+export function Devices({ devices }: { devices: Segments }) {
+    return (
+        <Panel title="Devices">
+            <SegmentedBar
+                label="Visits by device"
+                segments={devices.rows.map((d) => ({
+                    key: d.key,
+                    label: deviceName(d.key),
+                    value: d.visits.count,
+                    detail: percent(conversion(d.visits) ?? 0) + ' conversion',
+                }))}
+            />
+        </Panel>
     );
 }
 
@@ -238,8 +227,10 @@ export function SearchesWithoutResults({ searches, more }: { searches: ZeroResul
 }
 
 export function Retention({ cohorts }: { cohorts: Cohorts }) {
-    const rows = cohortRows(cohorts);
-    if (!rows.some((row) => row.size)) {
+    // The months before the first recognized buyer have nothing to tell.
+    const all = cohortRows(cohorts);
+    const first = all.findIndex((row) => row.size > 0);
+    if (first < 0) {
         return (
             <Panel title="Repeat buyers">
                 <PanelMessage>No recognized buyer placed a first order in these months.</PanelMessage>
@@ -249,7 +240,11 @@ export function Retention({ cohorts }: { cohorts: Cohorts }) {
     return (
         <Panel title="Repeat buyers">
             <p className="panel-lead">Share of first-time buyers who ordered again, by month since their first order</p>
-            <Cohort caption="Repeat purchase rate by first-order month" columns={cohortHeadings} rows={rows} />
+            <Cohort
+                caption="Repeat purchase rate by first-order month"
+                columns={cohortHeadings}
+                rows={all.slice(first)}
+            />
         </Panel>
     );
 }

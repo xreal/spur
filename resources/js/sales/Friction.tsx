@@ -40,6 +40,7 @@ export default function Friction({
 }) {
     const { current, previous } = checkout;
     const shown = lines.filter((line) => line.carts(current).count || line.carts(previous).count);
+    const judged = compare && shown.some((line) => line.trouble);
     const codes = reasons?.refusals ?? [];
     const fields = reasons?.rejections ?? [];
     if (!shown.length && !codes.length && !fields.length) {
@@ -55,14 +56,14 @@ export default function Friction({
     return (
         <Panel title="Friction & recovery">
             {shown.length > 0 && (
-                <table className="friction-table">
+                <table className="figures">
                     <thead>
                         <tr>
                             <td />
                             <th scope="col">Carts</th>
                             <th scope="col">Share</th>
-                            {compare && (
-                                <th scope="col" className="friction-change">
+                            {judged && (
+                                <th scope="col" className="change">
                                     Change
                                 </th>
                             )}
@@ -78,8 +79,8 @@ export default function Friction({
                                     <th scope="row">{label}</th>
                                     <td>{number(carts(current).count)}</td>
                                     <td>{share(now)}</td>
-                                    {compare && (
-                                        <td className="friction-change">
+                                    {judged && (
+                                        <td className="change">
                                             {trouble && now !== null && before !== null && (
                                                 <Delta current={now} previous={before} points inverse />
                                             )}
@@ -92,7 +93,7 @@ export default function Friction({
                     </tbody>
                 </table>
             )}
-            <div className="friction-reasons">
+            <div className="panel-split">
                 <ReasonList caption="Why the checkout refused" name="Code" reasons={codes} />
                 <ReasonList caption="Fields it rejected" name="Field" reasons={fields} />
             </div>

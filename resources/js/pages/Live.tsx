@@ -1,5 +1,4 @@
-import { Head, router, usePoll } from '@inertiajs/react';
-import { RotateCw } from 'lucide-react';
+import { Head, usePoll } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { adminLayout } from '@/admin/AdminShell';
 import { countryName } from '@/admin/audience';
@@ -8,14 +7,14 @@ import type { AdminProps } from '@/admin/scope';
 import { channelName } from '@/admin/sources';
 import BarList from '@/charts/BarList';
 import Flag from '@/components/Flag';
+import PageHeading from '@/components/PageHeading';
 import Panel, { PanelMessage } from '@/components/Panel';
-import { number } from '@/lib/format';
+import Retry from '@/components/Retry';
+import { formatSecond, number } from '@/lib/format';
 import useRescued from '@/lib/useRescued';
 import LivePanel from '@/overview/Live';
 
 type Props = AdminProps & { live?: LiveNow };
-
-const clock = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
 
 /**
  * What is happening in the shop right now, apart from the reporting period. Only the live figures reload, every
@@ -29,15 +28,14 @@ export default function Live({ site, live }: Props) {
     return (
         <main className="content">
             <Head title={'Live · ' + site.name} />
-            <div className="page-heading">
-                <p className="summary">{live ? <Summary live={live} /> : ' '}</p>
+            <PageHeading summary={live ? <Summary live={live} /> : ' '}>
                 {live && (
                     <p className="live-updated" data-stale={failed || undefined}>
                         {failed ? 'Could not refresh · as of ' : 'Updated '}
-                        <time dateTime={live.at}>{clock.format(new Date(live.at))}</time>
+                        <time dateTime={live.at}>{formatSecond(live.at)}</time>
                     </p>
                 )}
-            </div>
+            </PageHeading>
             {live ? (
                 <LivePanel live={live} />
             ) : (
@@ -46,10 +44,7 @@ export default function Live({ site, live }: Props) {
                         {failed ? (
                             <>
                                 <span role="alert">The live figures could not be loaded.</span>
-                                <button className="control" onClick={() => router.reload({ only: ['live'] })}>
-                                    <RotateCw />
-                                    Try again
-                                </button>
+                                <Retry prop="live" />
                             </>
                         ) : (
                             <span role="status">Loading live figures…</span>

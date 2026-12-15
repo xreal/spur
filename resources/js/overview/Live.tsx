@@ -6,7 +6,7 @@ import BarList from '@/charts/BarList';
 import type { Column } from '@/charts/Columns';
 import Delta from '@/components/Delta';
 import { PanelMessage } from '@/components/Panel';
-import { moneyIn, number } from '@/lib/format';
+import { formatClock, moneyIn, number } from '@/lib/format';
 import useRescued from '@/lib/useRescued';
 
 const Columns = lazy(() => import('@/charts/Columns'));
@@ -14,18 +14,16 @@ const Sparkline = lazy(() => import('@/charts/Sparkline'));
 
 const visitors = (n: number) => number(n) + (n === 1 ? ' visitor' : ' visitors');
 const describeMinute = (minute: Column) => minute.label + ' · ' + visitors(minute.value);
-const clock = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
 
 // Counts in a short window swing by about √n on their own. Only a change beyond two of those swings gets a colour,
 // so a quiet half hour reads as normal and a broken checkout still turns red.
 const noise = (usual: number) => 2 / Math.sqrt(Math.max(usual, 1));
 
 function describeBucket(bucket: OrderBucket, minutes: number) {
-    const start = new Date(bucket.start);
-    const end = new Date(start.getTime() + minutes * 60_000);
+    const end = new Date(Date.parse(bucket.start) + minutes * 60_000).toISOString();
     const usual = bucket.usualOrders < 10 ? bucket.usualOrders.toFixed(1) : number(Math.round(bucket.usualOrders));
     const orders = number(bucket.orders) + (bucket.orders === 1 ? ' order' : ' orders');
-    return clock.format(start) + ' to ' + clock.format(end) + ' · ' + orders + ', usually ' + usual;
+    return formatClock(bucket.start) + ' to ' + formatClock(end) + ' · ' + orders + ', usually ' + usual;
 }
 
 const sum = (buckets: OrderBucket[], figure: (bucket: OrderBucket) => number) =>
@@ -70,7 +68,7 @@ export default function Live({ live }: { live: LiveNow }) {
 
     return (
         <section className="panel live" aria-label="Live">
-            <div className="live-now">
+            <div>
                 <h2>
                     <span className="live-dot" /> Live
                 </h2>
@@ -92,7 +90,7 @@ export default function Live({ live }: { live: LiveNow }) {
                     />
                 </Suspense>
             </div>
-            <div className="live-products">
+            <div>
                 {live.products.length ? (
                     <BarList
                         caption="Products viewed in the last 30 minutes"

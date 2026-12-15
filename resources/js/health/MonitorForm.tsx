@@ -1,9 +1,9 @@
-import { Dialog } from '@base-ui/react/dialog';
 import { Form, router } from '@inertiajs/react';
-import { X } from 'lucide-react';
 import { useState } from 'react';
 import type { Monitor } from '@/admin/health';
+import ConfirmDelete from '@/components/ConfirmDelete';
 import Field from '@/components/Field';
+import Modal from '@/components/Modal';
 
 type Fields = {
     name: string;
@@ -32,20 +32,9 @@ export default function MonitorForm({
     action: (monitor?: Monitor) => string;
 }) {
     return (
-        <Dialog.Root open={open} onOpenChange={(next) => !next && close()}>
-            <Dialog.Portal>
-                <Dialog.Backdrop className="backdrop" />
-                <Dialog.Popup className="floating monitor-dialog">
-                    <header>
-                        <Dialog.Title>{monitor ? 'Edit monitor' : 'Watch a page'}</Dialog.Title>
-                        <Dialog.Close className="icon" aria-label="Close">
-                            <X />
-                        </Dialog.Close>
-                    </header>
-                    <Fieldset key={monitor?.id ?? 'new'} monitor={monitor} close={close} action={action} />
-                </Dialog.Popup>
-            </Dialog.Portal>
-        </Dialog.Root>
+        <Modal title={monitor ? 'Edit monitor' : 'Watch a page'} open={open} close={close}>
+            <Fieldset key={monitor?.id ?? 'new'} monitor={monitor} close={close} action={action} />
+        </Modal>
     );
 }
 
@@ -59,7 +48,6 @@ function Fieldset({
     action: (monitor?: Monitor) => string;
 }) {
     const [method, setMethod] = useState<Monitor['method']>(monitor?.method ?? 'GET');
-    const [deleting, setDeleting] = useState(false);
 
     return (
         <Form<Fields>
@@ -73,7 +61,7 @@ function Fieldset({
                 keyword: data.method === 'HEAD' ? '' : data.keyword,
             })}
             onSuccess={close}
-            className="monitor-form"
+            className="form"
         >
             {({ errors, processing }) => (
                 <>
@@ -96,7 +84,7 @@ function Fieldset({
                             autoComplete="url"
                         />
                     </Field>
-                    <div className="field-row">
+                    <div className="field-row" data-short>
                         <Field label="Request" error={errors.method}>
                             <select
                                 name="method"
@@ -142,31 +130,27 @@ function Fieldset({
                         />
                     </Field>
                     <footer>
-                        {monitor &&
-                            (deleting ? (
-                                <span className="confirm-delete" role="group" aria-label="Delete this monitor?">
-                                    <button
-                                        type="button"
-                                        className="control danger"
-                                        onClick={() =>
-                                            router.delete(action(monitor), {
-                                                only: ['monitors', 'incidents'],
-                                                preserveScroll: true,
-                                                onSuccess: close,
-                                            })
-                                        }
-                                    >
-                                        Delete monitor
-                                    </button>
-                                    <button type="button" className="control" onClick={() => setDeleting(false)}>
-                                        Keep
-                                    </button>
-                                </span>
-                            ) : (
-                                <button type="button" className="control" onClick={() => setDeleting(true)}>
-                                    Delete
-                                </button>
-                            ))}
+                        {monitor && (
+                            <div>
+                                <ConfirmDelete
+                                    question="Delete this monitor?"
+                                    action="Delete monitor"
+                                    onConfirm={() =>
+                                        router.delete(action(monitor), {
+                                            only: ['monitors', 'incidents'],
+                                            preserveScroll: true,
+                                            onSuccess: close,
+                                        })
+                                    }
+                                >
+                                    {(ask) => (
+                                        <button type="button" className="control" onClick={ask}>
+                                            Delete
+                                        </button>
+                                    )}
+                                </ConfirmDelete>
+                            </div>
+                        )}
                         <button type="submit" className="control primary" disabled={processing}>
                             {monitor ? 'Save' : 'Start watching'}
                         </button>

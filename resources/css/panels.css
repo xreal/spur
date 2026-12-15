@@ -1,0 +1,296 @@
+/* Panels: one contour per analysis, a quiet header, then the data. Everything in one starts at the same inset. */
+.panel {
+    container-type: inline-size;
+    min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+    box-shadow: var(--drop);
+}
+/* A link such as Pages & search#search lands below the toolbar that stays in place. */
+.panel[id] {
+    scroll-margin-block-start: calc(var(--bar) + var(--stack));
+}
+.panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    min-height: 46px;
+    padding: 5px var(--inset);
+    border-block-end: 1px solid var(--line);
+}
+.panel-head h2 {
+    margin-inline-end: auto;
+}
+/* Its tabs take a row of their own here, so the title needs air above it. */
+@container (width < 400px) {
+    .panel-head:has(.segmented) {
+        padding-block: 10px;
+    }
+}
+
+/* Words around the data: a note beside a title, a lead above the figures, a footnote below them, or a message in
+   their place. */
+.panel-note,
+.panel-foot {
+    color: var(--muted);
+    font-size: var(--text-xs);
+    text-wrap: pretty;
+}
+.panel-foot {
+    padding: 4px var(--inset) 14px;
+}
+.panel-lead {
+    color: var(--muted);
+    font-size: var(--text-sm);
+    padding: 14px var(--inset) 0;
+    text-wrap: pretty;
+}
+.panel-lead strong {
+    color: var(--ink);
+    font-weight: var(--font-weight-semibold);
+}
+.panel-message {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 20px var(--inset);
+    color: var(--muted);
+    font-size: var(--text-sm);
+    text-wrap: pretty;
+}
+.error {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--negative);
+    font-size: var(--text-sm);
+}
+.panel > .error {
+    padding: 10px var(--inset);
+    border-block-end: 1px solid var(--line);
+}
+/* What just worked, said once above the page it changed. */
+.notice {
+    display: flex;
+    align-items: start;
+    gap: 8px;
+    color: var(--positive);
+    font-size: var(--text-sm);
+}
+
+/* A teaser's way to its screen, and a long list's way to its end: quiet until it is wanted. */
+.panel-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: var(--target);
+    color: var(--muted);
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-medium);
+    white-space: nowrap;
+}
+.panel-link svg.lucide {
+    width: 14px;
+    height: 14px;
+}
+
+/* Rows: one thing each, what it is at the start and what can be done with it at the end. */
+.row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 12px;
+    min-height: 48px;
+    padding: 10px var(--inset);
+}
+.row:has(> svg) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.rows > li + li {
+    border-block-start: 1px solid var(--line);
+}
+.row > svg.lucide {
+    inline-size: 16px;
+    block-size: 16px;
+    color: var(--muted);
+}
+.row-name {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    color: var(--muted);
+    font-size: var(--text-xs);
+    overflow-wrap: anywhere;
+}
+.row-name > strong {
+    color: var(--ink);
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-semibold);
+}
+.row-name > strong small {
+    color: var(--muted);
+    font-size: var(--text-xs);
+    font-weight: var(--font-weight-normal);
+}
+.row-aside {
+    color: var(--muted);
+    font-size: var(--text-xs);
+}
+.row > .actions {
+    justify-content: end;
+}
+/* Opened up, a row is tall: its icon and actions stay with its name. */
+.row:has(.disclosure[open]) {
+    align-items: start;
+}
+/* An icon's target is wider than its drawing, which is what should sit on the panel's inset. */
+.row > .actions:has(> .icon:last-child) {
+    margin-inline-end: -8px;
+}
+@container (width < 520px) {
+    .row:has(.actions > :nth-child(2)) > .actions {
+        grid-column: 1 / -1;
+        justify-self: end;
+    }
+}
+
+/* Two short lists of one panel side by side where both stay readable. */
+.panel-split {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    align-items: start;
+}
+.panel-split:empty {
+    display: none;
+}
+.figures + .panel-split,
+.bar-list + .panel-split {
+    border-block-start: 1px solid var(--line);
+}
+
+/* Facts: a few labelled values side by side. */
+.facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--fact, 220px)), 1fr));
+    gap: 14px 24px;
+}
+.facts[data-short] {
+    --fact: 118px;
+}
+.panel > .facts {
+    padding: 14px var(--inset) var(--inset);
+}
+.facts dt {
+    color: var(--muted);
+    font-size: var(--text-xs);
+}
+.facts dd {
+    display: grid;
+    gap: 2px;
+    justify-items: start;
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-medium);
+}
+.facts small {
+    color: var(--muted);
+    font-size: var(--text-xs);
+    font-weight: var(--font-weight-normal);
+    text-wrap: pretty;
+}
+
+/* A table of figures: names at the start take the room, figures keep to the right in their own columns. */
+.figures {
+    width: 100%;
+    border-collapse: collapse;
+    margin-block: 6px 10px;
+    font-size: var(--text-sm);
+}
+.figures :is(th, td) {
+    padding: 5px 12px;
+    text-align: end;
+    font-weight: var(--font-weight-normal);
+    white-space: nowrap;
+}
+.figures :is(th, td):first-child {
+    padding-inline-start: var(--inset);
+}
+.figures :is(th, td):last-child {
+    padding-inline-end: var(--inset);
+}
+.figures th:first-child {
+    text-align: start;
+}
+.figures thead :is(th, td) {
+    color: var(--muted);
+    font-size: var(--text-xs);
+}
+.figures tbody th {
+    width: 100%;
+    max-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: start;
+    color: var(--secondary);
+}
+.figures .quiet {
+    color: var(--muted);
+}
+.figures tr[data-total='true'] :is(th, td) {
+    border-block-start: 1px solid var(--line);
+    color: var(--ink);
+    font-weight: var(--font-weight-semibold);
+}
+.figures tr[data-total='true'] .quiet {
+    color: var(--muted);
+    font-weight: var(--font-weight-normal);
+}
+/* A narrow panel gives its width to the figures; what they changed by can wait. */
+@container (width < 400px) {
+    .figures .change {
+        display: none;
+    }
+}
+/* Among figures a change lines up with them, at the end of its column or right before the rate it qualifies. */
+:is(.figures, .bar-list) td .delta {
+    display: inline-flex;
+    vertical-align: middle;
+}
+:is(.figures, .bar-list) td .delta:not(:only-child) {
+    margin-inline-end: 6px;
+}
+
+/* Code to take somewhere else: shown in full, selected in one click. */
+.code-block {
+    display: block;
+    padding: 9px 12px;
+    border-radius: var(--radius-control);
+    background: var(--track);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: all;
+}
+/* More about one row, opened only by who needs it. */
+.disclosure summary {
+    inline-size: fit-content;
+    color: var(--secondary);
+    cursor: pointer;
+}
+.disclosure[open] summary {
+    margin-block-end: 6px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .panel-link:hover {
+        color: var(--ink);
+    }
+    a.row:hover {
+        background: var(--hover);
+    }
+}

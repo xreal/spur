@@ -1,9 +1,11 @@
-import { Dialog } from '@base-ui/react/dialog';
 import { router } from '@inertiajs/react';
-import { Plus, RotateCw, Trash2, X } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import Field from '@/components/Field';
+import Modal from '@/components/Modal';
 import { PanelMessage } from '@/components/Panel';
+import Retry from '@/components/Retry';
+import Segmented from '@/components/Segmented';
 import {
     chartNames,
     chartsFor,
@@ -51,41 +53,27 @@ const operators: Operator[] = ['ratio', 'difference', 'percent'];
 export default function WidgetEditor({ open, widget, pickers, unitUrl, onApply, onClose }: Props) {
     const { editor, failed, load } = pickers;
     return (
-        <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
-            <Dialog.Portal>
-                <Dialog.Backdrop className="backdrop" />
-                <Dialog.Popup className="floating board-dialog">
-                    <header>
-                        <Dialog.Title>{widget ? 'Edit widget' : 'Add a widget'}</Dialog.Title>
-                        <Dialog.Close className="icon" aria-label="Close">
-                            <X />
-                        </Dialog.Close>
-                    </header>
-                    {editor ? (
-                        <Fields
-                            widget={widget}
-                            editor={editor}
-                            unitUrl={unitUrl}
-                            onUnitSaved={load}
-                            onApply={onApply}
-                            onClose={onClose}
-                        />
-                    ) : failed ? (
-                        <PanelMessage>
-                            <span role="alert">The metrics could not be loaded.</span>
-                            <button className="control" onClick={load}>
-                                <RotateCw />
-                                Try again
-                            </button>
-                        </PanelMessage>
-                    ) : (
-                        <PanelMessage>
-                            <span role="status">Loading metrics…</span>
-                        </PanelMessage>
-                    )}
-                </Dialog.Popup>
-            </Dialog.Portal>
-        </Dialog.Root>
+        <Modal title={widget ? 'Edit widget' : 'Add a widget'} open={open} close={onClose}>
+            {editor ? (
+                <Fields
+                    widget={widget}
+                    editor={editor}
+                    unitUrl={unitUrl}
+                    onUnitSaved={load}
+                    onApply={onApply}
+                    onClose={onClose}
+                />
+            ) : failed ? (
+                <PanelMessage>
+                    <span role="alert">The metrics could not be loaded.</span>
+                    <Retry onClick={load} />
+                </PanelMessage>
+            ) : (
+                <PanelMessage>
+                    <span role="status">Loading metrics…</span>
+                </PanelMessage>
+            )}
+        </Modal>
     );
 }
 
@@ -118,7 +106,7 @@ function Fields({ widget, editor, unitUrl, onUnitSaved, onApply, onClose }: Fiel
     const units = { editor, url: unitUrl, onSaved: onUnitSaved };
 
     return (
-        <form className="widget-form" onSubmit={submit}>
+        <form className="form" onSubmit={submit}>
             <Field label="Title">
                 <input
                     value={draft.title}
@@ -181,7 +169,7 @@ function Fields({ widget, editor, unitUrl, onUnitSaved, onApply, onClose }: Fiel
                 </>
             )}
             <footer>
-                {reason && <small className="widget-form-reason">{reason}</small>}
+                {reason && <small>{reason}</small>}
                 <button type="button" className="control" onClick={onClose}>
                     Cancel
                 </button>
@@ -306,24 +294,23 @@ function ChartChoice({
     value: Chart;
     onChange: (chart: Chart) => void;
 }) {
-    const id = useId();
     return (
         <div className="field">
-            <span id={id}>Chart</span>
-            <div className="segmented" role="group" aria-labelledby={id}>
-                {charts.map((chart) => (
-                    <button
-                        key={chart}
-                        type="button"
-                        aria-pressed={chart === value}
-                        disabled={!possible.includes(chart)}
-                        title={possible.includes(chart) ? undefined : 'Not for this metric'}
-                        onClick={() => onChange(chart)}
-                    >
-                        {chartNames[chart]}
-                    </button>
-                ))}
-            </div>
+            <span aria-hidden>Chart</span>
+            <Segmented
+                label="Chart"
+                value={value}
+                onChange={onChange}
+                options={charts.map((chart) => {
+                    const fits = possible.includes(chart);
+                    return {
+                        value: chart,
+                        label: chartNames[chart],
+                        disabled: !fits,
+                        title: fits ? undefined : 'Not for this metric',
+                    };
+                })}
+            />
         </div>
     );
 }

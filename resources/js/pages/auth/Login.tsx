@@ -10,7 +10,7 @@ export default function Login() {
                 method="post"
                 transform={(data) => ({ ...data, remember: data.remember === 'on' })}
                 resetOnError={['password']}
-                className="card-form"
+                className="form"
             >
                 {({ errors, processing }) => (
                     <>

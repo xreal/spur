@@ -136,9 +136,15 @@ const methodNames: Record<string, string> = {
     cash_on_delivery: 'Cash on delivery',
 };
 
+// Carriers go by their initials, whatever service of theirs a shop offers.
+const carriers = /\b(dhl|dpd|gls|ups|usps)\b/g;
+
 /** A method as merchants know it: the well-known ones by their brand, any other by its key in sentence case. */
 export function methodName(key: string) {
     if (methodNames[key]) return methodNames[key];
-    const words = key.replace(/[_-]+/g, ' ').trim();
+    const words = key
+        .replace(/[_-]+/g, ' ')
+        .replace(carriers, (name) => name.toUpperCase())
+        .trim();
     return words.charAt(0).toUpperCase() + words.slice(1);
 }

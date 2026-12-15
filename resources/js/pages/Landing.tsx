@@ -63,7 +63,7 @@ export default function Landing({ name, repository }: { name: string; repository
     const waves = useRef<SVGSVGElement>(null);
     const followPointer = useMediaQuery('(pointer: fine) and (prefers-reduced-motion: no-preference)');
     return (
-        <div className="landing" lang="de" id="start">
+        <div className="landing" data-theme="light" lang="de" id="start">
             <Head title={name + ' · Shop-Analytics vom ersten Klick bis zur Retoure'}>
                 <meta
                     name="description"

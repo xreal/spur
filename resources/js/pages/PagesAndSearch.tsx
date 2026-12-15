@@ -12,13 +12,14 @@ import {
     type Pages,
     type Searches,
 } from '@/admin/content';
-import { DeviceChoice, FilterBar, FilterChip, useFilters, useTab } from '@/admin/Filters';
+import { DeviceChoice, FilterBar, FilterChip, useFilters } from '@/admin/Filters';
 import { Pending } from '@/admin/Loads';
 import { isCurrent, useScope, type AdminProps } from '@/admin/scope';
 import { channelName, type Sources } from '@/admin/sources';
 import BarList from '@/charts/BarList';
 import PageHeading from '@/components/PageHeading';
-import { PanelMessage, TabbedPanel } from '@/components/Panel';
+import Segmented from '@/components/Segmented';
+import Panel, { PanelMessage } from '@/components/Panel';
 import { duration, number, percent } from '@/lib/format';
 import { describePeriod } from '@/lib/period';
 
@@ -31,27 +32,24 @@ type Props = AdminProps & {
     goals?: Goals;
 };
 
-const tabs = ['pages', 'landings', 'exits', 'search', 'goals'] as const;
-const labels: Record<(typeof tabs)[number], string> = {
-    pages: 'Pages',
-    landings: 'Landing pages',
-    exits: 'Outbound links',
-    search: 'Search',
-    goals: 'Goals',
-};
+type SearchKind = '' | '1';
 
-// What each filter narrows; a change reloads those lists alone.
+const searchKinds: { value: SearchKind; label: string }[] = [
+    { value: '', label: 'All' },
+    { value: '1', label: 'Without results' },
+];
+
+// What the page filters narrow; a change reloads those lists alone.
 const byPage = ['pages', 'landings', 'exits', 'goals'];
 
 export default function PagesAndSearch(props: Props) {
     const { site, period } = props;
     const scope = useScope();
-    const [tab, chooseTab] = useTab(tabs);
     const [filter, change] = useFilters({
         device: props.filter.device,
         prefix: props.filter.prefix,
         goal: props.filter.goal,
-        zero: props.filter.zero ? '1' : '',
+        zero: (props.filter.zero ? '1' : '') as SearchKind,
     });
     // Lists read for another period or filter are a late answer; their place waits for the current ones.
     const fresh = (figures: { period: AdminProps['period'] } | undefined, matches: boolean) =>
@@ -72,69 +70,72 @@ export default function PagesAndSearch(props: Props) {
     const searches = fresh(props.searches, props.searches?.zeroOnly === !!filter.zero) ? props.searches : undefined;
     const narrowTo = (prefix: string) => change({ prefix }, byPage);
 
-    const content = {
-        pages: (
-            <Pending prop="pages" ready={!!pages}>
-                {pages && <PageList pages={pages.pages} select={(page) => narrowTo(page.path)} />}
-            </Pending>
-        ),
-        landings: (
-            <Pending prop="landings" ready={!!landings}>
-                {landings && <SourceList sources={landings} select={(row) => narrowTo(row.key)} />}
-            </Pending>
-        ),
-        exits: (
-            <Pending prop="exits" ready={!!exits}>
-                {exits && <ExitList exits={exits} />}
-            </Pending>
-        ),
-        search: (
-            <Pending prop="searches" ready={!!searches}>
-                {searches && (
-                    <SearchList
-                        searches={searches}
-                        zero={!!filter.zero}
-                        choose={(zero) => change({ zero: zero ? '1' : '' }, ['searches'])}
-                    />
-                )}
-            </Pending>
-        ),
-        goals: (
-            <Pending prop="goals" ready={!!goals}>
-                {goals && <GoalList goals={goals} select={(goal) => change({ goal }, ['goals'])} />}
-            </Pending>
-        ),
-    };
-
     return (
-        <main className="content pages">
+        <main className="content">
             <Head title={'Pages & search · ' + site.name} />
             <PageHeading report={scope} summary={<Summary pages={pages} searches={searches} />} />
-            {tab === 'search' ? (
-                <p className="filter-note">Searches count on every device and page.</p>
-            ) : (
-                <FilterBar>
-                    {filter.prefix && (
-                        <FilterChip name="Path starts with" clear={() => narrowTo('')}>
-                            {filter.prefix}
-                        </FilterChip>
-                    )}
-                    {filter.goal && tab === 'goals' && (
-                        <FilterChip name="Goal" clear={() => change({ goal: '' }, ['goals'])}>
-                            {filter.goal}
-                        </FilterChip>
-                    )}
-                    <PrefixInput prefix={filter.prefix} apply={narrowTo} />
-                    <DeviceChoice device={filter.device} choose={(device) => change({ device }, byPage)} />
-                </FilterBar>
-            )}
-            <TabbedPanel
-                label="Pages and search"
-                className="content-lists"
-                value={tab}
-                choose={chooseTab}
-                tabs={tabs.map((value) => ({ value, label: labels[value], content: content[value] }))}
-            />
+            <FilterBar>
+                {filter.prefix && (
+                    <FilterChip name="Path starts with" clear={() => narrowTo('')}>
+                        {filter.prefix}
+                    </FilterChip>
+                )}
+                <PrefixInput prefix={filter.prefix} apply={narrowTo} />
+                <DeviceChoice device={filter.device} choose={(device) => change({ device }, byPage)} />
+            </FilterBar>
+            <Panel title="Pages">
+                <Pending prop="pages" ready={!!pages}>
+                    {pages && <PageList pages={pages.pages} select={(page) => narrowTo(page.path)} />}
+                </Pending>
+            </Panel>
+            <div className="dashboard-grid">
+                <Panel title="Landing pages">
+                    <Pending prop="landings" ready={!!landings}>
+                        {landings && <SourceList sources={landings} select={(row) => narrowTo(row.key)} />}
+                    </Pending>
+                </Panel>
+                <Panel title="Outbound links">
+                    <Pending prop="exits" ready={!!exits}>
+                        {exits && <ExitList exits={exits} />}
+                    </Pending>
+                </Panel>
+                <Panel
+                    title="Searches"
+                    id="search"
+                    aside={
+                        <Segmented
+                            label="Searches"
+                            options={searchKinds}
+                            value={filter.zero}
+                            onChange={(zero) => change({ zero }, ['searches'])}
+                        />
+                    }
+                >
+                    <Pending prop="searches" ready={!!searches}>
+                        {searches && (
+                            <SearchList
+                                searches={searches}
+                                zero={!!filter.zero}
+                                narrowed={!!(filter.device || filter.prefix)}
+                            />
+                        )}
+                    </Pending>
+                </Panel>
+                <Panel
+                    title="Goals"
+                    aside={
+                        filter.goal && (
+                            <FilterChip name="Goal" clear={() => change({ goal: '' }, ['goals'])}>
+                                {filter.goal}
+                            </FilterChip>
+                        )
+                    }
+                >
+                    <Pending prop="goals" ready={!!goals}>
+                        {goals && <GoalList goals={goals} select={(goal) => change({ goal }, ['goals'])} />}
+                    </Pending>
+                </Panel>
+            </div>
         </main>
     );
 }
@@ -154,7 +155,14 @@ function Summary({ pages, searches }: { pages?: Pages; searches?: Searches }) {
             )}
             {total && total.searches > 0 && (
                 <>
-                    {percent(total.zeroResults / total.searches, 0)} of {number(total.searches)} searches found nothing.
+                    {total.searches === 1 ? (
+                        <>The only search found {total.zeroResults ? 'nothing' : 'something'}.</>
+                    ) : (
+                        <>
+                            {percent(total.zeroResults / total.searches, 0)} of {number(total.searches)} searches found
+                            nothing.
+                        </>
+                    )}
                 </>
             )}
         </>
@@ -172,7 +180,7 @@ function PrefixInput({ prefix, apply }: { prefix: string; apply: (prefix: string
     }
     useEffect(() => () => clearTimeout(typing.current), []);
     return (
-        <label className="control search prefix">
+        <label className="search">
             <span className="sr-only">Pages whose path starts with</span>
             <input
                 type="search"
@@ -219,9 +227,9 @@ function PageList({ pages, select }: { pages: Page[]; select: (page: Page) => vo
                         const depth = average(p.scroll, p.engagements);
                         return depth === null ? '–' : Math.round(depth) + '%';
                     },
-                    wide: true,
+                    needs: 'full',
                 },
-                { label: 'Outbound', value: (p) => number(p.outboundClicks), wide: true },
+                { label: 'Outbound', value: (p) => number(p.outboundClicks), needs: 'full' },
             ]}
         />
     );
@@ -247,33 +255,17 @@ function ExitList({ exits }: { exits: Exits }) {
 }
 
 // What shoppers looked for, and what the shop could not show them: demand it does not serve yet.
-function SearchList({
-    searches,
-    zero,
-    choose,
-}: {
-    searches: Searches;
-    zero: boolean;
-    choose: (zero: boolean) => void;
-}) {
+function SearchList({ searches, zero, narrowed }: { searches: Searches; zero: boolean; narrowed: boolean }) {
     const { total, terms } = searches;
+    if (!total.searches) return <PanelMessage>No searches in this period.</PanelMessage>;
     return (
         <>
-            <div className="list-head">
-                <p className="panel-note">
-                    {total.searches
-                        ? `${number(total.searches)} searches, ${percent(total.zeroResults / total.searches, 0)} without results. A term shows once two sessions searched it on a day.`
-                        : 'No searches in this period.'}
-                </p>
-                <div className="segmented" role="group" aria-label="Searches">
-                    <button aria-pressed={!zero} onClick={() => choose(false)}>
-                        All
-                    </button>
-                    <button aria-pressed={zero} onClick={() => choose(true)}>
-                        Without results
-                    </button>
-                </div>
-            </div>
+            <p className="panel-lead">
+                {total.searches === 1 ? '1 search' : number(total.searches) + ' searches'},{' '}
+                {percent(total.zeroResults / total.searches, 0)} without results.
+                {terms.length > 0 && ' A term shows once two sessions searched it on a day.'}
+                {narrowed && ' Searches count on every device and page.'}
+            </p>
             {terms.length ? (
                 <BarList
                     caption={zero ? 'Searches without results, most frequent first' : 'Searches, most frequent first'}
@@ -288,13 +280,11 @@ function SearchList({
                     ]}
                 />
             ) : (
-                total.searches > 0 && (
-                    <PanelMessage>
-                        {zero
-                            ? 'No search term came up empty for two sessions a day.'
-                            : 'No term was searched by two sessions a day.'}
-                    </PanelMessage>
-                )
+                <PanelMessage>
+                    {zero
+                        ? 'No search term came up empty for two sessions a day.'
+                        : 'No term was searched by two sessions a day.'}
+                </PanelMessage>
             )}
         </>
     );
@@ -327,7 +317,7 @@ function GoalList({ goals, select }: { goals: Goals; select: (goal: string) => v
                         const value = perHundred(g);
                         return value === null ? '–' : value.toFixed(1);
                     },
-                    wide: true,
+                    needs: 'full',
                 },
             ]}
         />
@@ -341,15 +331,9 @@ function GoalList({ goals, select }: { goals: Goals; select: (goal: string) => v
                 (g) => select(g.key),
             )}
             {goals.filter.goal && (
-                <div className="goal-breakdown">
-                    <section aria-label="By channel">
-                        <h3>By channel</h3>
-                        {ranked(goals.sources, 'Channel', (g) => channelName(g.key))}
-                    </section>
-                    <section aria-label="By page">
-                        <h3>By page</h3>
-                        {ranked(goals.pages, 'Page', (g) => g.key || '–')}
-                    </section>
+                <div className="panel-split">
+                    {ranked(goals.sources, 'Channel', (g) => channelName(g.key))}
+                    {ranked(goals.pages, 'Page', (g) => g.key || '–')}
                 </div>
             )}
         </>

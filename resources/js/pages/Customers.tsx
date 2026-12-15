@@ -43,7 +43,7 @@ export default function Customers(props: Props) {
     const journeys = current(props.journeys);
 
     return (
-        <main className="content customers">
+        <main className="content">
             <Head title={'Customers · ' + site.name} />
             <PageHeading
                 report={scope}
@@ -120,7 +120,7 @@ function BuyerMix({ customers, compare }: { customers: CustomerMix; compare: boo
     const rows = buyerKinds.filter(({ kind }) => current[kind].orders || current[kind].revenue);
     const average = (kind: BuyerKind) => averageOrder(current[kind]);
     return (
-        <Panel title="Who buys" className="buyer-mix">
+        <Panel title="Who buys">
             <BarList<Row>
                 rows={rows}
                 caption="Orders and money by kind of buyer"
@@ -137,15 +137,19 @@ function BuyerMix({ customers, compare }: { customers: CustomerMix; compare: boo
                                   value: ({ kind }: Row) => (
                                       <Delta current={current[kind].orders} previous={previous[kind].orders} />
                                   ),
-                                  wide: true,
+                                  needs: 'full' as const,
                               },
                           ]
                         : []),
-                    { label: 'Share', value: ({ kind }) => percent(current[kind].orders / orders, 0), wide: true },
+                    {
+                        label: 'Share',
+                        value: ({ kind }) => percent(current[kind].orders / orders, 0),
+                        needs: 'full' as const,
+                    },
                     {
                         label: 'Buyers',
                         value: ({ kind }) => (kind === 'unrecognized' ? '–' : number(current[kind].buyers)),
-                        wide: true,
+                        needs: 'full' as const,
                     },
                     {
                         label: 'Avg. order',
@@ -153,7 +157,7 @@ function BuyerMix({ customers, compare }: { customers: CustomerMix; compare: boo
                             const value = average(kind);
                             return value === null ? '–' : money(value);
                         },
-                        wide: true,
+                        needs: 'full' as const,
                     },
                     {
                         label: measureName(netSales),
@@ -174,7 +178,7 @@ function Recognition({ customers }: { customers: CustomerMix }) {
     const recent = firstOrder !== null && parseDay(firstOrder) > shift(parseDay(period.from), -365);
     if (!unrecognized && !recent) return null;
     return (
-        <p className="panel-lead buyer-note">
+        <p className="panel-foot">
             {unrecognized > 0 && (
                 <>
                     Spur recognizes a buyer by the anonymous customer id the shop's order webhooks send, or by the
@@ -206,21 +210,24 @@ function WayToPurchase({ journeys }: { journeys: Journeys }) {
         );
     }
     return (
-        <Panel title="Way to a first purchase" className="journeys">
+        <Panel title="Way to a first purchase">
             <p className="panel-lead">
-                Half of {number(journeys.buyers)} first-time {journeys.buyers === 1 ? 'buyer' : 'buyers'} bought{' '}
+                {journeys.buyers === 1
+                    ? 'The only first-time buyer'
+                    : 'Half of ' + number(journeys.buyers) + ' first-time buyers'}{' '}
+                bought{' '}
                 {journeys.medianDays === 0
                     ? 'on the day of their first visit'
                     : 'within ' + number(journeys.medianDays) + (journeys.medianDays === 1 ? ' day' : ' days')}{' '}
                 and in{' '}
                 {journeys.medianVisits === 1 ? 'their first visit' : 'at most ' + journeys.medianVisits + ' visits'}.
             </p>
-            <div className="journey-lists">
+            <div className="panel-split">
                 <Bands bands={journeys.days} unit="day" name="Time since first visit" buyers={journeys.buyers} />
                 <Bands bands={journeys.visits} unit="visit" name="Visits until purchase" buyers={journeys.buyers} />
             </div>
             {followed !== null && (
-                <p className="panel-lead buyer-note">
+                <p className="panel-foot">
                     Only visitors who agreed to be recognized can be followed across visits, and only from then on:{' '}
                     {percent(followed, 0)} of the visits that bought in this period.
                 </p>

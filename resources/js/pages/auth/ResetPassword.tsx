@@ -5,7 +5,7 @@ import Field from '@/components/Field';
 export default function ResetPassword({ token, email }: { token: string; email: string }) {
     return (
         <CardPage title="Choose a new password" footer={<Link href="/login">Back to sign in</Link>}>
-            <Form action="/reset-password" method="post" resetOnError className="card-form">
+            <Form action="/reset-password" method="post" resetOnError className="form">
                 {({ errors, processing }) => (
                     <>
                         <input type="hidden" name="token" value={token} />

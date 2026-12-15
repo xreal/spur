@@ -1,31 +1,26 @@
 import { isToday, isoDay, lastDays, type PeriodScope } from '@/lib/period';
+import Segmented from './Segmented';
 
-const presets = [7, 30, 90];
+const lengths = ['7', '30', '90'] as const;
 
 // The common ranges in one tap. A preset applies at once; only the calendar keeps a draft.
 export default function PeriodPresets({ report }: { report: PeriodScope }) {
     const { period, change, latest, today } = report;
     const ending = period.to.getTime() === latest.getTime();
+    const starts = (days: string) => period.from.getTime() === lastDays(Number(days), latest).from.getTime();
+    const presets = lengths.map((days) => ({ value: days, label: days + 'D', name: 'Last ' + days + ' days' }));
+
+    function choose(preset: 'today' | (typeof lengths)[number]) {
+        const chosen = preset === 'today' && today ? { from: today, to: today } : lastDays(Number(preset), latest);
+        change({ from: isoDay(chosen.from), to: isoDay(chosen.to) });
+    }
+
     return (
-        <div className="segmented" role="group" aria-label="Quick periods">
-            {today && (
-                <button
-                    aria-pressed={isToday(report)}
-                    onClick={() => change({ from: isoDay(today), to: isoDay(today) })}
-                >
-                    Today
-                </button>
-            )}
-            {presets.map((days) => (
-                <button
-                    key={days}
-                    aria-label={'Last ' + days + ' days'}
-                    aria-pressed={ending && period.from.getTime() === lastDays(days, latest).from.getTime()}
-                    onClick={() => change({ from: isoDay(lastDays(days, latest).from), to: isoDay(latest) })}
-                >
-                    {days}D
-                </button>
-            ))}
-        </div>
+        <Segmented
+            label="Quick periods"
+            options={today ? [{ value: 'today', label: 'Today' }, ...presets] : presets}
+            value={isToday(report) ? 'today' : ending ? lengths.find(starts) : undefined}
+            onChange={choose}
+        />
     );
 }
