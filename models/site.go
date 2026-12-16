@@ -56,6 +56,14 @@ func NewPublicKey() string {
 	return PublicKeyPrefix + strings.ToLower(rand.Text())
 }
 
+// LiveEnvironment is the environment of a shop that takes real orders. A
+// site of any other one counts only the orders of that test shop.
+const LiveEnvironment = "live"
+
+func (s Site) Live() bool {
+	return s.Environment == LiveEnvironment
+}
+
 var hostname = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 
 // SiteDomain reduces what a merchant types, such as "https://www.Shop.com/",

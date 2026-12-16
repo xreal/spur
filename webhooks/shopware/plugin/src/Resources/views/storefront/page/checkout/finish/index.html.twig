@@ -1,0 +1,25 @@
+{% sw_extends '@Storefront/storefront/page/checkout/finish/index.html.twig' %}
+
+{# Tells the visit that it bought, under the same key as the order's webhook, so an order finds the channel that
+   brought it. The money itself comes from the webhook alone. #}
+{% block page_checkout_finish %}
+    {{ parent() }}
+
+    {% set spurLines = [] %}
+    {% for item in page.order.lineItems|filter(item => item.type == 'product') %}
+        {% set spurLines = spurLines|merge([{
+            sku: item.payload.productNumber|default(item.identifier),
+            qty: item.quantity,
+            price: item.unitPrice|number_format(2, '.', '')
+        }]) %}
+    {% endfor %}
+    <script>
+        window.spur = window.spur || function () { (spur.q = spur.q || []).push(arguments) };
+        spur('purchase', {{ {
+            cart: page.order.id,
+            value: page.order.amountTotal|number_format(2, '.', ''),
+            currency: page.order.currency.isoCode,
+            lines: spurLines
+        }|json_encode|raw }});
+    </script>
+{% endblock %}

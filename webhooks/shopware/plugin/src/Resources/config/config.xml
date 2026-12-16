@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/shopware/shopware/trunk/src/Core/System/SystemConfig/Schema/config.xsd">
+    <card>
+        <title>Orders</title>
+        <title lang="de-DE">Bestellungen</title>
+        <input-field type="url">
+            <name>webhookUrl</name>
+            <label>Webhook URL</label>
+            <label lang="de-DE">Webhook-URL</label>
+            <defaultValue>{{webhookUrl}}</defaultValue>
+        </input-field>
+        <input-field type="password">
+            <name>secret</name>
+            <label>Signing secret</label>
+            <label lang="de-DE">Signaturschlüssel</label>
+            <defaultValue>{{secret}}</defaultValue>
+        </input-field>
+    </card>
+    <card>
+        <title>Storefront</title>
+        <input-field type="url">
+            <name>scriptUrl</name>
+            <label>Script URL, empty to add no script</label>
+            <label lang="de-DE">Skript-URL, leer für kein Skript</label>
+            <defaultValue>{{scriptUrl}}</defaultValue>
+        </input-field>
+        <input-field>
+            <name>siteKey</name>
+            <label>Site key</label>
+            <label lang="de-DE">Site-Schlüssel</label>
+            <defaultValue>{{siteKey}}</defaultValue>
+        </input-field>
+    </card>
+</config>

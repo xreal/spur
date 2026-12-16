@@ -12,9 +12,9 @@ import (
 
 	"app/actions"
 	"app/models"
-	"app/notifications/webhook"
 	"app/services"
 	"app/tests"
+	"app/webhooks/signature"
 )
 
 // delivering sends for real through the Cloudflare mailer, Slack and the
@@ -65,13 +65,13 @@ func TestAnAlertReachesEmailSlackAndASignedWebhook(t *testing.T) {
 			return false
 		}
 		id, at := req.Header.Get("webhook-id"), req.Header.Get("webhook-timestamp")
-		signature, err := webhook.Sign(hook.Secret.Value, id, at, req.Body)
+		signed, err := signature.Sign(hook.Secret.Value, id, at, req.Body)
 		var event struct {
 			Type string         `json:"type"`
 			Data map[string]any `json:"data"`
 		}
 		return err == nil && id == "alert_1_opened" &&
-			req.Header.Get("webhook-signature") == signature &&
+			req.Header.Get("webhook-signature") == signed &&
 			json.Unmarshal(req.Body, &event) == nil &&
 			event.Type == "alert.opened" && event.Data["headline"] == "Home is down" && event.Data["rule"] == "monitor_down"
 	})

@@ -8,7 +8,7 @@ const providers: Record<string, string> = {
     orbcart: 'OrbCart',
     shopify: 'Shopify',
     shopware: 'Shopware',
-    woocommerce: 'WooCommerce',
+    orders: 'your shop',
 };
 
 // Events count by the hour they arrived in: the current or the last hour is live, anything older is quiet.
