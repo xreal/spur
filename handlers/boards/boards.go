@@ -102,7 +102,7 @@ type pickers struct {
 // pickers load only when a manager opens it.
 func Show(r *web.Request) *web.Response {
 	scope := admin.From(r)
-	board, err := boardsOf(scope.Site.ID).FromRoute(r, "board")
+	board, err := boardsOf(scope.Site.ID).FromRoute(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -137,7 +137,7 @@ func Show(r *web.Request) *web.Response {
 // Update saves the board as the editor sends it, whole.
 func Update(r *web.Request) *web.Response {
 	site := admin.From(r).Site
-	board, err := boardsOf(site.ID).FromRoute(r, "board")
+	board, err := boardsOf(site.ID).FromRoute(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -163,7 +163,7 @@ func Update(r *web.Request) *web.Response {
 // Destroy deletes the board for the whole team.
 func Destroy(r *web.Request) *web.Response {
 	site := admin.From(r).Site
-	board, err := boardsOf(site.ID).FromRoute(r, "board")
+	board, err := boardsOf(site.ID).FromRoute(r)
 	if err != nil {
 		return web.Fail(err)
 	}

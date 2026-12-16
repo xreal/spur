@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"time"
 
+	"go.laravel.com/model"
+
 	"app/pkg/brand"
 )
 
@@ -13,6 +15,8 @@ import (
 // can see. Only the SHA-256 of its token is stored; the token itself is
 // shown once, when the key is made.
 type APIKey struct {
+	model.Model
+
 	ID        int64  `json:"id"`
 	UserID    int64  `json:"-"`
 	Name      string `json:"name"`

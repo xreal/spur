@@ -102,14 +102,14 @@ func register(app *laravel.Registrar) error {
 	env := app.Env()
 
 	app.Mailer("cloudflare", mails.Cloudflare{
-		AccountID: env.String("CLOUDFLARE_ACCOUNT_ID", ""),
-		Token:     env.String("CLOUDFLARE_EMAIL_TOKEN", ""),
+		AccountID: env.String("CLOUDFLARE_ACCOUNT_ID"),
+		Token:     env.String("CLOUDFLARE_EMAIL_TOKEN"),
 	})
 	app.Mailer("smtp", mails.SMTP{
-		Host:       env.String("MAIL_HOST", ""),
+		Host:       env.String("MAIL_HOST"),
 		Port:       env.Int("MAIL_PORT", 587),
-		Username:   env.String("MAIL_USERNAME", ""),
-		Password:   env.String("MAIL_PASSWORD", ""),
+		Username:   env.String("MAIL_USERNAME"),
+		Password:   env.String("MAIL_PASSWORD"),
 		Encryption: env.Value("MAIL_ENCRYPTION", mails.StartTLS, mails.ParseEncryption),
 	})
 

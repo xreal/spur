@@ -111,7 +111,7 @@ func settled(err error) *web.Response {
 }
 
 func find(r *web.Request) (models.Alert, error) {
-	return model.Query[models.Alert]().WhereEq("site_id", admin.From(r).Site.ID).FromRoute(r, "alert")
+	return model.Query[models.Alert]().WhereEq("site_id", admin.From(r).Site.ID).FromRoute(r)
 }
 
 type site struct {
@@ -121,7 +121,7 @@ type site struct {
 }
 
 func linked(r *web.Request) (models.Alert, site, error) {
-	alert, err := model.Query[models.Alert]().FromRoute(r, "alert")
+	alert, err := model.Query[models.Alert]().FromRoute(r)
 	if err != nil {
 		return models.Alert{}, site{}, err
 	}

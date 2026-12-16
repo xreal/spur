@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"go.laravel.com/mail"
+	"go.laravel.com/model"
 )
 
 // InvitationLifetime is how long an invitation can be accepted, counted
@@ -14,6 +15,8 @@ const InvitationLifetime = 7 * 24 * time.Hour
 // emailed link is signed; ExpiresAt and AcceptedAt decide whether it still
 // works. InvitedBy is nil once the inviter has left.
 type Invitation struct {
+	model.Model
+
 	ID             int64      `json:"id"`
 	OrganizationID int64      `json:"-"`
 	Email          string     `json:"email"`

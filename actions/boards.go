@@ -87,7 +87,7 @@ func saveLayout(ctx context.Context, existing *model.Builder[models.Board], site
 		return err
 	}
 
-	return model.Update(ctx, &board, db.Values{"layout": db.NewJSON(layout)})
+	return model.Update(ctx, &board, db.Values{"layout": layout})
 }
 
 func boardsOf(siteID uint32, userID *int64, name string) *model.Builder[models.Board] {

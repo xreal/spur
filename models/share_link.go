@@ -6,11 +6,14 @@ import (
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 )
 
 // ShareLink opens some screens of a site to anyone holding its token, read
 // only and without signing in. Revoking a link deletes it.
 type ShareLink struct {
+	model.Model
+
 	ID        int64             `json:"id"`
 	SiteID    int64             `json:"-"`
 	Token     string            `json:"token"`

@@ -114,8 +114,8 @@ func New(env *config.Env, app *laravel.App) Services {
 		Uptime:      uptime.NewProber(uptime.Options{ConfirmAfter: confirmAfter}),
 		Webhooks:    webhooks(),
 		IngestURL:   ingestURL(env),
-		SetupCode:   env.String("SETUP_CODE", ""),
-		Landing:     env.Bool("APP_LANDING", false),
+		SetupCode:   env.String("SETUP_CODE"),
+		Landing:     env.Bool("APP_LANDING"),
 		PrivateJWKS: privateJWKS,
 	}
 }

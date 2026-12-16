@@ -12,6 +12,8 @@ import (
 // EventUnit is what the value of one of a site's own events measures.
 // Events without one carry plain numbers.
 type EventUnit struct {
+	model.Model
+
 	ID        int64        `json:"-"`
 	SiteID    int64        `json:"-"`
 	Event     string       `json:"event"`

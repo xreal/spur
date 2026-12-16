@@ -77,15 +77,18 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	failures := attempts.For(r, "reset-password:"+r.IP(), "email")
-	if err := failures.Check(); err != nil {
+	if err := failures.Attempt(); err != nil {
 		return web.Fail(err)
 	}
 
 	_, err = auth.ResetPassword[models.User](r, form.Email, form.Token, form.Password)
 	if _, badLink := errors.AsType[*web.InputError](err); badLink {
-		return web.Fail(failures.Fail("This reset link is invalid or has expired."))
+		return web.Invalid("email", "This reset link is invalid or has expired.")
 	}
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := failures.Clear(); err != nil {
 		return web.Fail(err)
 	}
 
