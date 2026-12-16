@@ -175,7 +175,7 @@ func openInvitations(r *web.Request, organization int64) ([]Invitation, error) {
 	open, err := model.Query[models.Invitation]().
 		WhereEq("organization_id", organization).
 		WhereNull("accepted_at").
-		OrderByDesc("created_at").OrderByDesc("id").
+		Latest().OrderByDesc("id").
 		Get(r)
 	if err != nil {
 		return nil, err

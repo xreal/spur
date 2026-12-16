@@ -1,14 +1,14 @@
 // Package attempts throttles the forms that guess at a secret: passwords,
-// reset links and two-factor codes. Only failures count, so someone who
-// gets it right is never slowed down, and the wait shows on the form's
-// field instead of an error page that would lose what they typed.
+// reset links and two-factor codes. Each attempt is counted before the
+// secret is checked so concurrent requests cannot race past the limit, and
+// a valid answer clears the count; the wait shows on the form's field
+// instead of an error page that would lose what they typed.
 package attempts
 
 import (
 	"errors"
 
 	"go.laravel.com/rate"
-	"go.laravel.com/validation"
 	"go.laravel.com/web"
 )
 
@@ -20,28 +20,20 @@ type Attempts struct {
 	field string
 }
 
-// For counts the failures of key, and reports them on the form's field.
+// For counts attempts on key and reports the wait on the form's field.
 func For(r *web.Request, key, field string) Attempts {
 	return Attempts{r: r, key: key, field: field}
 }
 
-// Check fails once the failures used up the limit.
-func (a Attempts) Check() error {
-	_, err := rate.Check(a.r, a.key, limit)
+// Attempt consumes one try before checking the secret, failing on the
+// form's field once the limit is reached.
+func (a Attempts) Attempt() error {
+	_, err := rate.Attempt(a.r, a.key, limit)
 	if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
 		return tooMany.On(a.field, "Too many attempts. Please try again in :seconds seconds.")
 	}
 
 	return err
-}
-
-// Fail counts a failure and returns it as the message on the field.
-func (a Attempts) Fail(message string) error {
-	if err := rate.Hit(a.r, a.key, limit); err != nil {
-		return err
-	}
-
-	return &web.InputError{Fields: validation.Errors{{Field: a.field, Messages: []string{message}}}}
 }
 
 func (a Attempts) Clear() error {

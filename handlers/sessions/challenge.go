@@ -72,7 +72,7 @@ func PassChallenge(r *web.Request) *web.Response {
 	}
 
 	failures := attempts.For(r, "two-factor:"+strconv.FormatInt(login.UserID, 10), "code")
-	if err := failures.Check(); err != nil {
+	if err := failures.Attempt(); err != nil {
 		return web.Fail(err)
 	}
 
@@ -86,7 +86,7 @@ func PassChallenge(r *web.Request) *web.Response {
 
 	err = actions.PassTwoFactor(r, &user, form.Code)
 	if errors.Is(err, actions.ErrWrongCode) {
-		return web.Fail(failures.Fail("This code is wrong or was already used."))
+		return web.Invalid("code", "This code is wrong or was already used.")
 	}
 	if err != nil {
 		return web.Fail(err)

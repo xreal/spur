@@ -48,7 +48,7 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	failures := attempts.For(r, "login:"+form.Email+"|"+r.IP(), "email")
-	if err := failures.Check(); err != nil {
+	if err := failures.Attempt(); err != nil {
 		return web.Fail(err)
 	}
 
@@ -57,7 +57,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if user == nil {
-		return web.Fail(failures.Fail("These credentials do not match our records."))
+		return web.Invalid("email", "These credentials do not match our records.")
 	}
 	if err := failures.Clear(); err != nil {
 		return web.Fail(err)
@@ -76,7 +76,7 @@ func Store(r *web.Request) *web.Response {
 }
 
 func Destroy(r *web.Request) *web.Response {
-	if err := auth.Logout(r); err != nil {
+	if err := auth.LogoutCurrentDevice(r); err != nil {
 		return web.Fail(err)
 	}
 	inertia.ClearHistory(r)

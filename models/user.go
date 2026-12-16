@@ -8,9 +8,12 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/crypt"
 	"go.laravel.com/mail"
+	"go.laravel.com/model"
 )
 
 type User struct {
+	model.Model
+
 	ID                     int64                      `json:"id"`
 	Name                   string                     `json:"name"`
 	Email                  string                     `json:"email"`

@@ -104,7 +104,7 @@ func Open(r *web.Request) (models.Invitation, error) {
 	return model.Query[models.Invitation]().
 		WhereEq("organization_id", admin.From(r).Site.OrganizationID).
 		WhereNull("accepted_at").
-		FromRoute(r, "invitation")
+		FromRoute(r)
 }
 
 // State is what an invitation link can still do.
@@ -167,7 +167,7 @@ func Show(r *web.Request) *web.Response {
 // Find reads the invitation a signed link names and what it can still do.
 // A missing one was withdrawn: the signature proves it existed.
 func Find(r *web.Request) (models.Invitation, State, error) {
-	invitation, err := model.Query[models.Invitation]().FromRoute(r, "invitation")
+	invitation, err := model.Query[models.Invitation]().FromRoute(r)
 	if _, missing := errors.AsType[*db.NotFoundError](err); missing {
 		return models.Invitation{}, Withdrawn, nil
 	}

@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -52,6 +53,23 @@ func TestPeopleSignInAndOut(t *testing.T) {
 
 	client.Post("/logout", nil).AssertRedirect("/").AssertGuest()
 	client.Get("/account").AssertRedirect("/login")
+}
+
+func TestSigningOutKeepsOtherRememberedDevicesSignedIn(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	remembered := url.Values{"email": {user.Email}, "password": {"password"}, "remember": {"true"}}
+
+	laptop, phone := client, client.NewBrowser()
+	laptop.Post("/login", remembered).AssertAuthenticatedAs(&user).AssertCookiePresent("remember_web")
+	phone.Post("/login", remembered).AssertAuthenticatedAs(&user).AssertCookiePresent("remember_web")
+
+	laptop.Post("/logout", nil).AssertRedirect("/").AssertGuest()
+
+	// Travel past the session lifetime so the phone relies on its remember cookie.
+	client.Travel(24 * time.Hour)
+	laptop.Get("/account").AssertRedirect("/login")
+	phone.Get("/account").AssertOK().AssertAuthenticatedAs(&user)
 }
 
 func TestGuestsAreSentToSignIn(t *testing.T) {

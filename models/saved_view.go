@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"go.laravel.com/date"
+	"go.laravel.com/model"
 )
 
 // SavedView is a member's shortcut to one screen of a site with its
@@ -13,6 +14,8 @@ import (
 // 0 is today, n the last n completed days. Without it, PeriodFrom and
 // PeriodTo fix the days, and without those the screen picks its default.
 type SavedView struct {
+	model.Model
+
 	ID         int64      `json:"id"`
 	SiteID     int64      `json:"-"`
 	UserID     int64      `json:"-"`

@@ -1,6 +1,10 @@
 package models
 
-import "time"
+import (
+	"time"
+
+	"go.laravel.com/model"
+)
 
 // MonitorStatus is what a monitor's last deciding check found. Pausing
 // (Enabled false) starts a monitor over as pending.
@@ -15,6 +19,8 @@ const (
 // Monitor checks one page of a site, every IntervalSeconds. ExpectedStatus
 // 0 accepts any 2xx; an empty Keyword skips the body.
 type Monitor struct {
+	model.Model
+
 	ID                  int64         `json:"id"`
 	SiteID              int64         `json:"-"`
 	Name                string        `json:"name"`
@@ -39,6 +45,8 @@ type Monitor struct {
 // MonitorIncident is an outage of one monitor, from its confirmed failure
 // until the next passing check. Cause is an uptime.Failure.
 type MonitorIncident struct {
+	model.Model
+
 	ID         int64      `json:"id"`
 	SiteID     int64      `json:"-"`
 	MonitorID  int64      `json:"monitorId"`

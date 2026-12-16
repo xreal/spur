@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"go.laravel.com/model"
 )
 
 // ConsentMode decides when the ingest recognizes a visitor across days. It
@@ -32,6 +34,8 @@ const PublicKeyPrefix = "pk_"
 // Site is one shop that Spur counts. PublicKey is public by design: it sits
 // in the shop's HTML and only names the site to the ingest.
 type Site struct {
+	model.Model
+
 	ID             int64       `json:"id"`
 	OrganizationID int64       `json:"-"`
 	Name           string      `json:"name"`

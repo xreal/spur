@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 
 	"app/analytics/catalog"
 )
@@ -12,6 +13,8 @@ import (
 // Board is how a site's panels are arranged: the team's arrangement when
 // UserID is nil, one member's own otherwise.
 type Board struct {
+	model.Model
+
 	ID        int64           `json:"-"`
 	SiteID    int64           `json:"-"`
 	UserID    *int64          `json:"-"`

@@ -41,7 +41,7 @@ func SendInvitation(ctx context.Context, invitation models.Invitation) error {
 // InvitationLink is the signed link an invitation's email carries. Admins
 // may copy it too, to send it themselves where the server sends no email.
 func InvitationLink(ctx context.Context, invitation models.Invitation) (string, error) {
-	return urls.SignedRoute(ctx, "invitations.show", "invitation", invitation.ID)
+	return urls.SignedRoute(ctx, "invitations.show", &invitation)
 }
 
 // SendsEmail reports whether email leaves this server; the log mailer,

@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/mail"
+	"go.laravel.com/model"
 	"go.laravel.com/slack"
 )
 
@@ -22,6 +23,8 @@ const (
 // Targets are encrypted because a Slack or webhook URL is enough to post
 // into a merchant's systems. Digest adds the weekly summary.
 type AlertChannel struct {
+	model.Model
+
 	ID        int64                    `json:"id"`
 	SiteID    int64                    `json:"-"`
 	Kind      AlertChannelKind         `json:"kind"`
@@ -81,6 +84,8 @@ func (l AlertLevel) Above(other AlertLevel) bool {
 // the same alert, so a flapping page is one alert and one recovery.
 // SilencedUntil holds the alert quiet, and open, until then.
 type Alert struct {
+	model.Model
+
 	ID            int64                      `json:"id"`
 	SiteID        int64                      `json:"-"`
 	Rule          string                     `json:"rule"`

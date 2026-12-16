@@ -131,7 +131,7 @@ func Destroy(r *web.Request) *web.Response {
 // Find loads the monitor the route names, only among the site's own: any
 // other is a 404, like a monitor that doesn't exist.
 func Find(r *web.Request) (models.Monitor, error) {
-	return model.Query[models.Monitor]().WhereEq("site_id", admin.From(r).Site.ID).FromRoute(r, "monitor")
+	return model.Query[models.Monitor]().WhereEq("site_id", admin.From(r).Site.ID).FromRoute(r)
 }
 
 // PublicHost turns away an address that can never be reached: a host on
