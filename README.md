@@ -223,6 +223,8 @@ cd tracker && npm run build && npm run size && npm test # tracker under its 5 KB
 
 Set `SPUR_TEST_CLICKHOUSE_URL=clickhouse://default:local@127.0.0.1:9000/default` to run the ClickHouse tests for every rollup and read. Before changing code, read [AGENTS.md](AGENTS.md): it holds the rules the collector, the schema and the privacy guarantees must keep.
 
+Amp orbs run [`.agents/setup`](.agents/setup) before taking a reusable snapshot. The script prepares Go, both npm installs, and Playwright's headless Chromium using the orb's Node.js. It does not create an `.env` file or start services. For app development or ClickHouse integration tests, use the relevant steps above.
+
 <details>
 <summary><b>Repository layout</b></summary>
 

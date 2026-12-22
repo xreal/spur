@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+
+install_go() (
+    local version=1.27.5 arch checksum archive temp
+    local install_dir="$HOME/.local/opt/go$version"
+    if [[ ! -x "$install_dir/bin/go" ]]; then
+        case "$(uname -m)" in
+            x86_64) arch=amd64; checksum=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91 ;;
+            aarch64) arch=arm64; checksum=6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb ;;
+            *) printf 'Unsupported Go architecture: %s\n' "$(uname -m)" >&2; exit 1 ;;
+        esac
+        mkdir -p -- "$HOME/.local/opt"
+        temp=$(mktemp -d "$HOME/.local/opt/.spur-go.XXXXXX")
+        trap 'rm -rf -- "$temp"' EXIT
+        archive="$temp/go.tar.gz"
+        curl --fail --silent --show-error --location --compressed --max-time 90 \
+            "https://go.dev/dl/go${version}.linux-${arch}.tar.gz" --output "$archive"
+        printf '%s  %s\n' "$checksum" "$archive" | sha256sum --check --status
+        tar -xzf "$archive" -C "$temp"
+        mv -T -- "$temp/go" "$install_dir"
+    fi
+    mkdir -p -- "$HOME/.local/bin"
+    ln -sfn -- "$install_dir/bin/go" "$HOME/.local/bin/go"
+    ln -sfn -- "$install_dir/bin/gofmt" "$HOME/.local/bin/gofmt"
+)
+
+install_npm_dependencies() (
+    cd -- "$1"
+    local fingerprint stamp=node_modules/.spur-orb-install
+    fingerprint=$({ sha256sum package.json package-lock.json; node --version; npm --version; } | sha256sum)
+    # npm ci removes the entire tree, even when a snapshot already has the right dependencies.
+    if [[ -f node_modules/.package-lock.json && -f "$stamp" && $(<"$stamp") == "$fingerprint" ]]; then
+        printf 'Reusing npm dependencies in %s\n' "$1"
+        exit 0
+    fi
+    npm ci --no-audit --no-fund
+    printf '%s\n' "$fingerprint" > "$stamp"
+)
+
+printf 'Preparing Go\n'
+time install_go
+export PATH="$HOME/.local/bin:$PATH"
+go version
+printf 'Caching Go modules\n'
+time go mod download
+
+printf 'Preparing npm dependencies (Node %s)\n' "$(node --version)"
+time install_npm_dependencies .
+time install_npm_dependencies tracker
+
+printf 'Preparing Playwright Chromium\n'
+time node_modules/.bin/playwright install --only-shell chromium
+time tracker/node_modules/.bin/playwright install --only-shell chromium

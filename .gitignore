@@ -36,6 +36,9 @@ Thumbs.db
 /.vscode
 /.zed
 
+# Amp orb portals
+/.amp/portals/*
+
 # Playwright
 /test-results/
 /playwright-report/
