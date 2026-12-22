@@ -47,7 +47,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	failures := attempts.For(r, "login:"+form.Email+"|"+r.IP(), "email")
+	failures := attempts.For(r, "login:"+form.Email+"|"+r.IPNetwork(), "email")
 	if err := failures.Attempt(); err != nil {
 		return web.Fail(err)
 	}

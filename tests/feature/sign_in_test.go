@@ -82,17 +82,23 @@ func TestGuestsAreSentToSignIn(t *testing.T) {
 }
 
 func TestWrongPasswordsAreThrottled(t *testing.T) {
-	client := tests.New(t)
-	user := client.Create(factories.User)
+	for _, tc := range []struct{ name, first, limited, allowed string }{
+		{"IPv4 address", "203.0.113.6", "203.0.113.6", "203.0.113.7"},
+		{"IPv6 network", "2001:db8:1:2::6", "2001:db8:1:2::7", "2001:db8:1:3::6"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := tests.New(t).From("/login")
+			user := client.Create(factories.User)
 
-	for range 5 {
-		client.From("/login").Post("/login", credentials(user, "wrong")).
-			AssertInvalidMessage("email", "do not match").AssertGuest()
+			for range 5 {
+				client.WithIP(tc.first).Post("/login", credentials(user, "wrong")).
+					AssertInvalidMessage("email", "do not match").AssertGuest()
+			}
+			client.WithIP(tc.limited).Post("/login", credentials(user, "password")).
+				AssertInvalidMessage("email", "Too many attempts").AssertGuest()
+			client.WithIP(tc.allowed).Post("/login", credentials(user, "password")).AssertAuthenticatedAs(&user)
+		})
 	}
-	client.From("/login").Post("/login", credentials(user, "password")).
-		AssertInvalidMessage("email", "Too many attempts").AssertGuest()
-
-	client.WithIP("203.0.113.7").Post("/login", credentials(user, "password")).AssertAuthenticatedAs(&user)
 }
 
 func TestAForgottenPasswordIsResetFromTheEmailedLink(t *testing.T) {

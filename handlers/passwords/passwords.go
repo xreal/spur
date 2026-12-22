@@ -36,7 +36,7 @@ func Email(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := rate.Attempt(r, "forgot-password:"+r.IP(), rate.PerMinute(5)); err != nil {
+	if _, err := rate.Attempt(r, "forgot-password:"+r.IPNetwork(), rate.PerMinute(5)); err != nil {
 		return web.Fail(err)
 	}
 
@@ -76,7 +76,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	failures := attempts.For(r, "reset-password:"+r.IP(), "email")
+	failures := attempts.For(r, "reset-password:"+r.IPNetwork(), "email")
 	if err := failures.Attempt(); err != nil {
 		return web.Fail(err)
 	}

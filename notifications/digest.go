@@ -1,6 +1,7 @@
 package notifications
 
 import (
+	"context"
 	"fmt"
 
 	"go.laravel.com/mail"
@@ -32,7 +33,7 @@ type Figure struct {
 	Change string `json:"change"`
 }
 
-func (n Digest) Messages(*models.AlertChannel) (notification.Messages, error) {
+func (n Digest) Messages(context.Context, *models.AlertChannel) (notification.Messages, error) {
 	return notification.Messages{
 		Mail: mail.Message{
 			Subject: fmt.Sprintf("[%s] Your week: %s", n.Site, n.Week),

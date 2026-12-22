@@ -1,6 +1,7 @@
 package mails
 
 import (
+	"context"
 	"fmt"
 
 	"go.laravel.com/mail"
@@ -18,7 +19,7 @@ type Invitation struct {
 	Days    int
 }
 
-func (m Invitation) Build() mail.Message {
+func (m Invitation) Build(context.Context) mail.Message {
 	return mail.Message{
 		Subject: fmt.Sprintf("Join %s on %s", m.Team, brand.Name),
 		View:    "mails.invitation",

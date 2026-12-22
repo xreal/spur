@@ -2,6 +2,7 @@
 package notifications
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -49,7 +50,7 @@ type Alert struct {
 	Silence  []Link
 }
 
-func (n Alert) Messages(channel *models.AlertChannel) (notification.Messages, error) {
+func (n Alert) Messages(context.Context, *models.AlertChannel) (notification.Messages, error) {
 	return notification.Messages{
 		Mail: mail.Message{
 			Subject: fmt.Sprintf("[%s] %s", n.Site, n.Headline),
