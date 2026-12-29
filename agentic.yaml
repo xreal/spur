@@ -1,0 +1,12 @@
+version: 1
+setup: .agents/setup && .agents/prepare-app
+test: .agents/test
+start: .agents/start
+previews:
+    spur: { port: 8000 }
+services:
+    clickhouse:
+        image: clickhouse/clickhouse-server:26.8
+        port: 9000
+        env: { CLICKHOUSE_PASSWORD: local }
+        data: /var/lib/clickhouse

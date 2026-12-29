@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# The app for a preview behind another host name: assets are built and served by the app itself,
+# because the browser there cannot reach Vite's development server on localhost.
+set -euo pipefail
+
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+export PATH="$HOME/.local/bin:$PATH"
+export TRUSTED_PROXIES="${TRUSTED_PROXIES:-127.0.0.1}" # the preview's proxy ends HTTPS
+
+rm -f public/hot
+exec node_modules/.bin/concurrently --kill-others --names server,queue,assets \
+    "npm run dev:server" "npm run dev:queue" "npm run build -- --watch"
