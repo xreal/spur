@@ -35,7 +35,13 @@ func ParseMinorUnits(amount, currency string) (int64, bool) {
 		return cents, err == nil
 	}
 
-	major, err := strconv.ParseFloat(amount, 64)
+	return ParseMajorUnits(amount, currency)
+}
+
+// ParseMajorUnits reads an amount in major units, with or without decimals:
+// "49.90" and "49.9" are 4990 cents, "49" EUR is 4900 and "1200" JPY 1200.
+func ParseMajorUnits(amount, currency string) (int64, bool) {
+	major, err := strconv.ParseFloat(strings.TrimSpace(amount), 64)
 	if err != nil || math.IsInf(major, 0) || math.IsNaN(major) {
 		return 0, false
 	}

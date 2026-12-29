@@ -1,15 +1,15 @@
-import { Form, Head, Link, usePoll } from '@inertiajs/react';
+import { Head, Link, usePoll } from '@inertiajs/react';
 import { ArrowRight } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { adminLayout } from '@/admin/AdminShell';
 import type { AdminProps } from '@/admin/scope';
-import CopyButton from '@/components/CopyButton';
-import Field from '@/components/Field';
+import Copyable from '@/components/Copyable';
 import Notice from '@/components/Notice';
 import PageHeading from '@/components/PageHeading';
 import Panel from '@/components/Panel';
 import Retry from '@/components/Retry';
 import Segmented from '@/components/Segmented';
+import Orders, { type Shop, type ShopSystem } from '@/connect/Orders';
 import { formatMoment, formatSecond } from '@/lib/format';
 import useRescued from '@/lib/useRescued';
 
@@ -23,8 +23,8 @@ type Props = AdminProps & {
     /** The .env lines that point an OrbCommerce storefront at the ingest, and OrbCart at its order webhook. */
     storefrontEnv: string;
     orbcartEnv: string;
-    /** Where OrbCart posts orders, and the key set their signatures are checked against. */
-    orbcart: { url: string; jwks: string | null };
+    shops: Record<ShopSystem, Shop>;
+    shopifyApp: string;
     /** Deferred: the start of the latest hour the tracker sent events in, ever. */
     tracking?: { lastHour: string | null };
     /** Deferred and polled until one comes in; null while none did. */
@@ -32,18 +32,19 @@ type Props = AdminProps & {
     status?: string;
 };
 
-type Platform = 'website' | 'orbcommerce';
+type Platform = 'website' | 'shopware' | 'orbcommerce';
 
 const platforms: { value: Platform; label: string }[] = [
     { value: 'website', label: 'Any website' },
+    { value: 'shopware', label: 'Shopware' },
     { value: 'orbcommerce', label: 'OrbCommerce' },
 ];
 
 const checkEvery = 3000;
 
 /**
- * A calm checklist from a new site to its first event: install the script, watch for the first event, then, if the
- * shop runs on OrbCart, connect its signed orders. It stays reachable from Settings for a new storefront.
+ * A calm checklist from a new site to its first event: install the script, watch for the first event, then connect the
+ * shop's signed orders. It stays reachable from Settings for a new storefront.
  */
 export default function Connect({
     site,
@@ -54,7 +55,8 @@ export default function Connect({
     snippet,
     storefrontEnv,
     orbcartEnv,
-    orbcart,
+    shops,
+    shopifyApp,
     tracking,
     arrival,
     status,
@@ -78,7 +80,7 @@ export default function Connect({
                 tracking={tracking}
                 arrival={arrival}
             />
-            <Orders siteId={site.id} manages={manages} orbcart={orbcart} />
+            <Orders siteId={site.id} manages={manages} shops={shops} shopifyApp={shopifyApp} />
         </main>
     );
 }
@@ -101,6 +103,10 @@ function Install({
                     Put it into the <code>&lt;head&gt;</code> of every page of {domain}. It loads after the page and
                     never holds it up.
                 </Copyable>
+            ) : platform === 'shopware' ? (
+                <p className="panel-message">
+                    The Shopware plugin adds the script to the storefront. Get it under Connect orders below.
+                </p>
             ) : (
                 <>
                     <Copyable text={storefrontEnv} label="Copy variables">
@@ -112,19 +118,6 @@ function Install({
                 </>
             )}
         </Panel>
-    );
-}
-
-// Code to paste somewhere else: shown in full and selectable at once, the copy button beside what it explains.
-function Copyable({ text, label, children }: { text: string; label: string; children: ReactNode }) {
-    return (
-        <div className="copyable">
-            <pre className="code-block">{text}</pre>
-            <div>
-                <p className="panel-note">{children}</p>
-                <CopyButton text={text} label={label} />
-            </div>
-        </div>
     );
 }
 
@@ -193,60 +186,6 @@ function Check({
             <p className="panel-foot">
                 {waiting ? 'Checking every few seconds. ' : ''}You can come back here any time from Settings.
             </p>
-        </Panel>
-    );
-}
-
-function Orders({ siteId, manages, orbcart }: { siteId: number; manages: boolean; orbcart: Props['orbcart'] }) {
-    return (
-        <Panel title="Connect orders" aside={<span className="panel-note">Optional</span>}>
-            <p className="panel-lead">
-                Revenue comes only from signed server events, never from the browser. OrbCart signs every order and
-                refund it sends.
-            </p>
-            <div className="form">
-                <Field label="Webhook URL" hint="Enter it in OrbCart as the endpoint of order and refund events.">
-                    <span className="copy-field">
-                        <input value={orbcart.url} readOnly onFocus={(event) => event.target.select()} />
-                        <CopyButton text={orbcart.url} />
-                    </span>
-                </Field>
-            </div>
-            <Form
-                action={`/admin/${siteId}/orbcart`}
-                method="put"
-                transform={(data) => ({ jwks: data.jwks || null })}
-                options={{ preserveScroll: true }}
-                className="form"
-            >
-                {({ errors, processing }) => (
-                    <fieldset disabled={!manages}>
-                        <Field
-                            label="Key set (JWKS) URL"
-                            error={errors.jwks}
-                            hint="Orders count only once their signature checks out against this key set. Leave it empty to take no OrbCart orders."
-                        >
-                            <input
-                                name="jwks"
-                                type="url"
-                                defaultValue={orbcart.jwks ?? ''}
-                                maxLength={2048}
-                                placeholder="https://shop.com/.well-known/jwks.json"
-                                spellCheck={false}
-                            />
-                        </Field>
-                        {manages ? (
-                            <footer>
-                                <button type="submit" className="control primary" disabled={processing}>
-                                    Save
-                                </button>
-                            </footer>
-                        ) : (
-                            <p className="panel-note">An admin of the team connects the orders.</p>
-                        )}
-                    </fieldset>
-                )}
-            </Form>
         </Panel>
     );
 }

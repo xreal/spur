@@ -19,7 +19,7 @@ import (
 	"app/handlers/monitors"
 	"app/models"
 	"app/notifications"
-	"app/notifications/webhook"
+	"app/webhooks/signature"
 )
 
 const MaxChannels = 5
@@ -71,7 +71,7 @@ func Store(r *web.Request) *web.Response {
 		Digest: form.Digest,
 	}
 	if form.Kind == models.WebhookChannel {
-		secret := crypt.NewEncrypted(webhook.NewSecret())
+		secret := crypt.NewEncrypted(signature.NewSecret())
 		channel.Secret = &secret
 	}
 	if err := model.Create(r, &channel); err != nil {

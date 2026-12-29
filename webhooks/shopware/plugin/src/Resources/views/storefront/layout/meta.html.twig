@@ -1,0 +1,10 @@
+{% sw_extends '@Storefront/storefront/layout/meta.html.twig' %}
+
+{% block layout_head_javascript_jquery %}
+    {{ parent() }}
+
+    {% set spurScript = config('SpurConnect.config.scriptUrl') %}
+    {% if spurScript %}
+        <script defer src="{{ spurScript }}" data-site="{{ config('SpurConnect.config.siteKey') }}"></script>
+    {% endif %}
+{% endblock %}

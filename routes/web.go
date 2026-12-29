@@ -47,6 +47,8 @@ import (
 	"app/handlers/setup"
 	"app/handlers/shared"
 	"app/handlers/sharelinks"
+	"app/handlers/shopconnections"
+	"app/handlers/shopwareplugins"
 	"app/handlers/silences"
 	"app/handlers/sites"
 	"app/handlers/teamlayouts"
@@ -174,6 +176,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Middleware(admin.Manage{}).Group(func(route *routing.Router) {
 				route.Put("/settings", settings.Update)
 				route.Put("/orbcart", orbcartendpoints.Update)
+				route.Put("/shops/{system}", shopconnections.Update).Where("system", routing.In(shopconnections.Systems...))
+				route.Delete("/shops/{system}", shopconnections.Destroy).Where("system", routing.In(shopconnections.Systems...))
+				route.Get("/shopware-plugin", shopwareplugins.Show)
 				route.Put("/members/{member}", members.Update).Where("member", routing.Number)
 				route.Delete("/members/{member}", members.Destroy).Where("member", routing.Number)
 				route.Post("/invitations", invitations.Store)

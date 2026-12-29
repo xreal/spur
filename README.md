@@ -142,7 +142,47 @@ spur('add_to_cart', { sku: 'SKU-123', price: 4990, qty: 1 })
 spur('consent', 'granted') // or 'denied'; Cookiebot and Shopify Customer Privacy are followed automatically
 ```
 
-Revenue comes from signed webhooks. **OrbCart** is supported today (RFC 9421 signatures verified against your shop's JWKS), and the storefront of **OrbCommerce** speaks Spur out of the box. The full tracker reference is in [tracker/README.md](tracker/README.md).
+The full tracker reference is in [tracker/README.md](tracker/README.md).
+
+### Connect its orders
+
+Revenue comes from signed server events, never from the browser. Pick the shop system on the same page:
+
+| Shop | How its orders arrive | Matched to visits |
+| --- | --- | --- |
+| **Shopify** | Its own webhooks for new orders, cancellations and refunds | No, its checkout doesn't run the script |
+| **Shopware 6.5 to 6.7** | A plugin you download ready configured; it adds the script too. Self-hosted shops only, Shopware Cloud takes no plugins | Yes |
+| **OrbCart** | Its webhooks, RFC 9421 signatures verified against your shop's JWKS. The **OrbCommerce** storefront speaks Spur out of the box | Yes |
+| **Any other shop** | One small signed message from your own code | Yes, with a `purchase` event |
+
+Only amounts are kept. Shopify's webhooks carry the buyer unless you use the app configuration the page offers; either way the buyer is dropped on arrival.
+
+<details>
+<summary><b>Send orders from your own code</b></summary>
+
+Post one message for each order, refund and cancellation to the URL on the page, signed with any [Standard Webhooks](https://www.standardwebhooks.com) library:
+
+```json
+{
+  "type": "order",
+  "order": "10042",
+  "time": "2026-12-15T10:00:00Z",
+  "currency": "EUR",
+  "total": 11900,
+  "tax": 1900,
+  "shipping": 500,
+  "discount": 0
+}
+```
+
+- `type` is `order`, `refund` or `cancellation`. Amounts are positive and in cents. A cancellation's `total` is what was never paid, so send `0` when a refund gives the money back.
+- `tax` and `shipping` are optional but come together. `shipping` and `discount` exclude tax.
+- `customer` is optional and tells returning buyers from new ones: the hex HMAC-SHA256 of your customer id, made with a key that stays in your shop. `channel` is optional too.
+- Any other field is refused, so a name or an email sent by mistake never gets in.
+- Keep the `webhook-id` when you retry; each id counts once.
+- To match an order to its visit, send the same order id from the thank-you page: `spur('purchase', { cart: '10042' })`.
+
+</details>
 
 ## How it works
 

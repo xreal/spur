@@ -64,8 +64,8 @@ func TestAnAdminConnectsOrbCartByItsKeySet(t *testing.T) {
 	client.AssertDatabaseCount("webhook_endpoints", 1)
 	client.AssertDatabaseHas("webhook_endpoints", db.Values{"site_id": 2, "provider": "orbcart", "jwks_url": jwks})
 	admin.Get("/admin/2/connect").
-		AssertProp("orbcart.jwks", jwks).
-		AssertProp("orbcart.url", "http://example.com/webhooks/orbcart/mine")
+		AssertProp("shops.orbcart.jwks", jwks).
+		AssertProp("shops.orbcart.url", "http://example.com/webhooks/orbcart/mine")
 
 	admin.From("/admin/2/connect").PutJSON("/admin/2/orbcart", map[string]any{"jwks": "ftp://orbcart.mine.test/jwks"}).AssertInvalid("jwks")
 	services.From(client.Context()).PrivateJWKS = false
