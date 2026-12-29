@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { PanelMessage } from '@/components/Panel';
 import Arrange from './Arrange';
 import Widgets from './Grid';
-import { change, sameLayout, sourceNames, type Board as Arranged, type PanelWidget } from './layout';
+import { change, endOfRow, sameLayout, sourceNames, type Board as Arranged, type PanelWidget } from './layout';
 
 /** What a board can show: each widget's title, the prop its figures arrive in and how it renders them. */
 export type Panels = Record<string, { title: string; prop: string; render: () => ReactNode }>;
@@ -16,23 +16,32 @@ type Props = {
     base: string;
     customizing: boolean;
     onClose: () => void;
+    /** What stands in a row of its own below the row of a panel, or below the first one while that is hidden. */
+    aside?: { below: string; node: ReactNode };
 };
 
 /**
  * The overview's board: its visible panels, or, while customizing, a draft of every panel, hidden ones included.
  * Only saving asks the server, which then reads the figures that became visible.
  */
-export default function Board({ board, panels, base, customizing, onClose }: Props) {
+export default function Board({ board, panels, base, customizing, onClose, aside }: Props) {
     if (customizing) return <Customizer board={board} panels={panels} base={base} onClose={onClose} />;
+    const widgets = board.layout.widgets.filter((widget) => panels[widget.id] && !widget.hidden);
     return (
         <Widgets
-            widgets={board.layout.widgets.filter((widget) => panels[widget.id])}
+            widgets={widgets}
             render={(widget) => panels[widget.id].render()}
+            aside={
+                aside && {
+                    after: endOfRow(widgets, aside.below) ?? endOfRow(widgets, widgets[0]?.id),
+                    node: aside.node,
+                }
+            }
         />
     );
 }
 
-function Customizer({ board, panels, base, onClose }: Omit<Props, 'customizing'>) {
+function Customizer({ board, panels, base, onClose }: Omit<Props, 'customizing' | 'aside'>) {
     const { props } = usePage<Record<string, unknown>>();
     const manages = props.manages === true;
     const [draft, setDraft] = useState(() => board.layout.widgets.filter((w) => panels[w.id]));

@@ -48,7 +48,7 @@ type WidgetForm struct {
 func (w *WidgetForm) Rules() validation.Rules {
 	return validation.For(w,
 		rule.Field(&w.ID, rule.Required, rule.Regex(`^[a-z0-9]{1,16}$`)),
-		rule.Field(&w.Size, rule.Required, rule.In(models.Small, models.Medium, models.Large)),
+		rule.Field(&w.Size, rule.Required, rule.In(models.Sizes...)),
 		rule.Field(&w.Title, rule.Required, rule.Max(80)),
 		rule.Field(&w.Chart, rule.Required, rule.In(models.Charts...)),
 		rule.Field(&w.Steps, rule.Max(models.MaxSteps)),
@@ -68,7 +68,8 @@ func (f BoardForm) layout() (models.Layout, *web.Response) {
 			combine.Unit = ""
 			query.Combine = &combine
 		}
-		widget := models.Widget{ID: form.ID, Type: models.QueryWidget, Size: form.Size, Title: form.Title, Chart: form.Chart, Query: &query, Steps: form.Steps}
+		least := models.LeastSizes[form.Chart]
+		widget := models.Widget{ID: form.ID, Type: models.QueryWidget, Size: form.Size.AtLeast(least), Least: least, Title: form.Title, Chart: form.Chart, Query: &query, Steps: form.Steps}
 		if seen[widget.ID] {
 			return models.Layout{}, web.Invalid(fmt.Sprintf("widgets.%d.id", i), "Each widget needs its own ID.")
 		}

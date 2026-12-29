@@ -20,6 +20,17 @@ const (
 // Charts lists every chart a query widget may use.
 var Charts = []Chart{KPIChart, TrendChart, BarsChart, TableChart, FunnelChart}
 
+// LeastSizes is the narrowest size each chart stays readable at: a single
+// figure fits anywhere, a list needs room for its names, and a chart for
+// its axis.
+var LeastSizes = map[Chart]Size{
+	KPIChart:    Quarter,
+	TrendChart:  Small,
+	BarsChart:   Small,
+	TableChart:  Small,
+	FunnelChart: Small,
+}
+
 // MaxSteps keeps a funnel short enough to read at a glance.
 const MaxSteps = 6
 

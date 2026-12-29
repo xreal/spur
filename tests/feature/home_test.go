@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 
+	"app/analytics"
 	"app/database/factories"
 	"app/models"
 	"app/services"
@@ -60,20 +62,22 @@ func TestTheMorningPulseShowsOnlyTheMembersSite(t *testing.T) {
 		AssertProp("site", map[string]any{"id": 2, "name": "Mine", "currency": "CHF"}).
 		AssertProp("sites", []map[string]any{{"id": 2, "name": "Mine", "currency": "CHF"}}).
 		AssertDeferredIn("pulse", "pulse").
-		AssertDeferredIn("products", "products", "stock").
+		AssertDeferredIn("products", "products").
 		AssertDeferredIn("searches", "searches").
 		AssertDeferredIn("channels", "channels").
+		AssertDeferredIn("now", "now").
 		AssertDeferredIn("tracking", "tracking")
 
 	page.LoadDeferredProps().
 		AssertProp("tracking.lastHour", nil).
 		AssertProp("pulse.currency", "CHF").
-		AssertProp("pulse.current.revenue", 200).
-		AssertProp("pulse.current.sales.net", 160).
+		AssertProp("pulse.current.totals.revenue", 200).
+		AssertProp("pulse.current.totals.sales.net", 160).
 		// A period with unsplit orders has no sales at all, never zero ones.
-		AssertProp("pulse.previous.sales", nil).
-		AssertProp("products", []map[string]any{{"sku": "SKU-2", "views": 1, "carts": 0, "units": 0, "unavailable": 0}}).
-		AssertProp("stock.current.unavailable", 2).
+		AssertProp("pulse.against.0.totals.sales", nil).
+		AssertProp("products.0.sku", "SKU-2").
+		AssertProp("now.active", 2).
+		AssertProp("pulse.current.stock.unavailable", 2).
 		AssertProp("searches", []map[string]any{{"query": "query-2", "searches": 2}}).
 		AssertProp("channels.currency", "CHF").
 		AssertProp("channels.rows.0.key", "channels-2")
@@ -97,19 +101,19 @@ func TestTheMorningPulseComparesTheChosenPeriodInTheSitesZone(t *testing.T) {
 	services.From(client.Context()).Analytics = fake
 	member, _ := memberOfSecondSite(t, client)
 
-	last30 := map[string]any{"from": "2026-11-13", "to": "2026-12-12"}
+	today := map[string]any{"from": "2026-12-13", "to": "2026-12-13"}
 	for _, c := range []struct {
 		query string
 		want  map[string]any
 	}{
-		{"", last30},
+		{"", today},
 		{"?from=2026-12-01&to=2026-12-07", map[string]any{"from": "2026-12-01", "to": "2026-12-07"}},
 		{"?from=2026-12-13&to=2026-12-13", map[string]any{"from": "2026-12-13", "to": "2026-12-13"}},
 		{"?from=2026-09-15&to=2026-12-13", map[string]any{"from": "2026-09-15", "to": "2026-12-13"}},
-		{"?from=2026-12-07&to=2026-12-01", last30},
-		{"?from=2026-12-01&to=2026-12-14", last30},
-		{"?from=2026-09-14&to=2026-12-13", last30},
-		{"?from=2026-12-01&to=not-a-date", last30},
+		{"?from=2026-12-07&to=2026-12-01", today},
+		{"?from=2026-12-01&to=2026-12-14", today},
+		{"?from=2026-09-14&to=2026-12-13", today},
+		{"?from=2026-12-01&to=not-a-date", today},
 	} {
 		member.Get("/admin/2"+c.query).AssertOK().
 			AssertProp("period", c.want).
@@ -123,6 +127,38 @@ func TestTheMorningPulseComparesTheChosenPeriodInTheSitesZone(t *testing.T) {
 	if got.From != want[0] || got.To != want[1] {
 		t.Fatalf("pulse read %s to %s, want %s to %s", got.From, got.To, want[0], want[1])
 	}
+}
+
+func TestTheOverviewIsHeldAgainstTheEarlierPeriodsTheLinkAsksFor(t *testing.T) {
+	client := tests.New(t)
+	client.TravelTo(time.Date(2026, time.December, 12, 9, 40, 0, 0, time.UTC))
+	fake := &fakeAnalytics{}
+	services.From(client.Context()).Analytics = fake
+	member, _ := memberOfSecondSite(t, client)
+
+	const month = "from=2026-11-01&to=2026-11-30"
+	for _, c := range []struct {
+		query string
+		want  []analytics.Comparison
+	}{
+		{"", []analytics.Comparison{"previous", "week"}},
+		{"?compare=off", []analytics.Comparison{}},
+		{"?compare=year", []analytics.Comparison{"year"}},
+		{"?compare=year,week,previous", []analytics.Comparison{"week", "year"}},
+		{"?" + month, []analytics.Comparison{"previous", "year"}},
+		// A month has no "same weekday last week"; the nearest free one stands in.
+		{"?compare=week&" + month, []analytics.Comparison{"previous"}},
+		{"?compare=nonsense", []analytics.Comparison{"previous"}},
+	} {
+		member.Get("/admin/2"+c.query).AssertOK().AssertProp("against", c.want).LoadDeferredGroups("pulse").AssertOK()
+		if got := fake.against[len(fake.against)-1]; !slices.Equal(got, c.want) {
+			t.Errorf("%q compares with %v, want %v", c.query, got, c.want)
+		}
+	}
+
+	member.Get("/admin/2").
+		AssertProp("comparisons.0", map[string]any{"key": "previous", "period": map[string]any{"from": "2026-12-11", "to": "2026-12-11"}}).
+		AssertProp("comparisons.1", map[string]any{"key": "week", "period": map[string]any{"from": "2026-12-05", "to": "2026-12-05"}})
 }
 
 func TestAnUnavailableClickHouseLeavesThePageStanding(t *testing.T) {

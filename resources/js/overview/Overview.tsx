@@ -1,13 +1,15 @@
-import { ArrowUpRight, PackageX } from 'lucide-react';
-import { useMemo, type ReactNode } from 'react';
-import { channelName } from '@/admin/sources';
+import { useMemo, useState, type ReactNode } from 'react';
+import Widgets from '@/boards/Grid';
+import type { Placed } from '@/boards/layout';
 import PageHeading from '@/components/PageHeading';
-import { number, percent } from '@/lib/format';
-import { demoProducts, total } from '@/workspace/catalog';
+import { lengthOf } from '@/lib/period';
+import { demoProducts } from '@/workspace/catalog';
 import type { Report } from '@/workspace/report';
-import { cohorts, live, overview, type Overview as Data } from './demo';
-import Live from './Live';
+import { cohorts, live, overview } from './demo';
+import { chosenFrom, comparisonsOf, demoOverview } from './demoOverview';
 import FunnelPanel from './FunnelPanel';
+import RightNow from './Now';
+import { comparisonName, missesSales, heldAgainst, nameOf, summaryOf } from './overview';
 import {
     ActiveHours,
     Countries,
@@ -16,81 +18,125 @@ import {
     Retention,
     RevenueByChannel,
     SearchesWithoutResults,
+    TopChannels,
     TopProducts,
     TopSources,
 } from './panels';
-import PulseMetrics, { PulseSummary } from './PulseMetrics';
-import SalesBreakdown from './SalesBreakdown';
+import type { PulseKey } from './pulse';
+import SoldOut from './SoldOut';
+import Statement from './Statement';
+import StoreFunnel from './StoreFunnel';
+import Tiles from './Tiles';
+import TrendPanel, { showTrend } from './TrendPanel';
+import VisitsPanel from './Visits';
 import Vitals from './Vitals';
 
-function Leader({ data }: { data: Data }) {
-    const leader = data.channels.rows.toSorted((a, b) => b.orders - a.orders)[0];
-    return <>{channelName(leader.key)} brought the most orders.</>;
-}
+// The overview as Spur arranges it, see models/board.go.
+const layout = (
+    [
+        ['performance', 'l'],
+        ['trend', 't'],
+        ['now', 's'],
+        ['products', 's'],
+        ['channels', 's'],
+        ['funnel', 's'],
+        ['statement', 'l'],
+        ['visits', 't'],
+        ['searches', 's'],
+    ] as const
+).map(([id, size]): Placed => ({ id, size, least: size, hidden: false }));
 
+/** The demo's one long screen: the overview first, then a look at what the other screens of a real shop hold. */
 export default function Overview({ report, phone, children }: { report: Report; phone: boolean; children: ReactNode }) {
-    const { period, shop, compare, change } = report;
-    const data = useMemo(() => overview(period, shop), [period, shop]);
-    const products = useMemo(() => demoProducts(period, shop), [period, shop]);
-    const now = useMemo(() => live(shop, products), [shop, products]);
-    const stock = total(products);
-    const before = total(products.flatMap((p) => p.previous));
+    const { period, shop, comparison, change } = report;
+    const today = report.today!;
+    const against = useMemo(() => chosenFrom(comparison, period), [comparison, period]);
+    const day = useMemo(() => demoOverview(period, shop, against), [period, shop, against]);
+    const more = useMemo(() => overview(period, shop, day.part), [period, shop, day.part]);
+    // The curves add up to the same money as the channels above them.
+    const revenue = {
+        ...more.revenue,
+        netSales: true,
+        channels: more.revenue.channels
+            .map((channel) => {
+                const total = day.channels.rows.find((row) => row.key === channel.key)!.revenue;
+                return { ...channel, total, days: channel.days.map((d) => Math.round((d * total) / channel.total)) };
+            })
+            .toSorted((a, b) => b.total - a.total),
+    };
+    const now = useMemo(() => live(shop, demoProducts(period, shop)), [shop, period]);
+    const [metric, setMetric] = useState<PulseKey>('revenue');
+    const name = useMemo(() => nameOf(period, today), [period, today]);
+    const names = useMemo(() => heldAgainst(day.overview, today), [day, today]);
+    const products = (stock?: 'out') => change({ view: 'products', stock: stock ?? null, sku: null, sort: null });
+    const compare = against.length > 0;
+    // Curves by day and the rhythm of a week need days to show.
+    const weeks = lengthOf(period) >= 7;
+    const scope = {
+        ...report,
+        comparing: {
+            choices: comparisonsOf(period).map((c) => ({ ...c, ...comparisonName(c.key, period, today) })),
+            chosen: against,
+            most: 2,
+            choose: (keys: string[]) => change({ compare: keys.length ? keys.join(',') : 'off' }),
+        },
+    };
+
+    function choose(key: PulseKey) {
+        setMetric(key);
+        if (phone) requestAnimationFrame(showTrend);
+    }
+
+    const panels: Record<string, ReactNode> = {
+        performance: <Tiles overview={day.overview} names={names} chosen={metric} choose={choose} />,
+        trend: (
+            <TrendPanel overview={day.overview} metric={metric} name={name} names={names} height={phone ? 240 : 296} />
+        ),
+        now: <RightNow now={now} />,
+        products: (
+            <TopProducts
+                products={day.products}
+                names={names}
+                more={() => products()}
+                open={(sku) => change({ view: 'products', sku })}
+            />
+        ),
+        channels: <TopChannels channels={day.channels} names={names} />,
+        funnel: <StoreFunnel overview={day.overview} names={names} />,
+        statement: <Statement overview={day.overview} name={name} names={names} />,
+        visits: <VisitsPanel overview={day.overview} names={names} />,
+        searches: <SearchesWithoutResults searches={more.searches} />,
+    };
 
     return (
         <main className="content">
             {children}
-            <PageHeading
-                report={report}
-                summary={
-                    <PulseSummary pulse={data.pulse} scope={report}>
-                        <Leader data={data} />
-                    </PulseSummary>
-                }
+            <PageHeading report={scope} title={name.title} summary={summaryOf(report, day.overview)} />
+            <Widgets
+                widgets={layout}
+                render={({ id }) => panels[id]}
+                aside={{
+                    after: 'now',
+                    node: missesSales(day.overview) && (
+                        <SoldOut overview={day.overview} names={names} open={() => products('out')} />
+                    ),
+                }}
             />
-            <PulseMetrics pulse={data.pulse} scope={report} phone={phone} />
-            <section className="panel attention" aria-label="Needs attention">
-                <span className="attention-icon">
-                    <PackageX size={18} />
-                </span>
-                <p>
-                    <strong>
-                        {percent(stock.unavailable / stock.views, 0)} of product views were for sold-out items.
-                    </strong>
-                    <span>
-                        {number(stock.unavailable)} of {number(stock.views)} views
-                        {compare && <> · previously {percent(before.unavailable / before.views, 0)}</>}
-                    </span>
-                </p>
-                <button
-                    className="control"
-                    onClick={() => change({ view: 'products', stock: 'out', sku: null, sort: null })}
-                >
-                    Affected products <ArrowUpRight />
-                </button>
-            </section>
-            <Live live={now} />
+            <h2 className="chapter">Traffic</h2>
+            {weeks && <RevenueByChannel revenue={revenue} />}
             <div className="dashboard-grid">
-                <FunnelPanel title="Store funnel" steps={data.funnels.store} compare={compare} />
-                <FunnelPanel title="Checkout funnel" steps={data.funnels.checkout} compare={compare} />
+                <TopSources title="Referrers" sources={more.referrers} />
+                <TopSources title="Campaigns" sources={more.campaigns} />
+                <Countries countries={more.countries} />
+                <Devices devices={more.devices} />
             </div>
-            <RevenueByChannel revenue={data.revenue} />
-            <div className="dashboard-grid thirds">
-                <TopSources title="Channels" sources={data.channels} />
-                <TopSources title="Referrers" sources={data.referrers} />
-                <TopSources title="Campaigns" sources={data.campaigns} />
-            </div>
+            <Vitals vitals={more.vitals} speed={more.speed} pages={more.pages} minSamples={100} />
+            <h2 className="chapter">Checkout and buyers</h2>
             <div className="dashboard-grid">
-                <TopProducts products={products} open={(sku) => change({ view: 'products', sku })} />
-                <Countries countries={data.countries} />
-                <Devices devices={data.devices} />
-                <ActiveHours data={data} />
-            </div>
-            <Vitals vitals={data.vitals} speed={data.speed} pages={data.pages} minSamples={100} />
-            <div className="dashboard-grid">
-                <SalesBreakdown pulse={data.pulse} compare={compare} />
-                <OrderValues values={data.orderValues} />
-                <FunnelPanel title="Search to purchase" steps={data.funnels.search} compare={compare} />
-                <SearchesWithoutResults searches={data.searches} />
+                <FunnelPanel title="Checkout funnel" steps={more.funnels.checkout} compare={compare} />
+                <FunnelPanel title="Search to purchase" steps={more.funnels.search} compare={compare} />
+                <OrderValues values={more.orderValues} />
+                {weeks && <ActiveHours data={more} />}
             </div>
             <Retention cohorts={cohorts(shop)} />
         </main>

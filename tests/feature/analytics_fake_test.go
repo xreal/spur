@@ -18,6 +18,7 @@ type fakeAnalytics struct {
 	services.Analytics
 	sites   []uint32
 	periods []analytics.Period
+	against [][]analytics.Comparison
 	filters []analytics.ProductFilter
 	devices []analytics.Device
 	checks  []analytics.UptimeCheck
@@ -42,9 +43,26 @@ func (f *fakeAnalytics) Pulse(_ context.Context, siteID uint32, currency string,
 	return analytics.Pulse{Period: period, Currency: currency, Current: current}, nil
 }
 
-func (f *fakeAnalytics) TopProducts(_ context.Context, siteID uint32, _ analytics.Period, _ int) ([]analytics.ProductActivity, error) {
+func (f *fakeAnalytics) Overview(_ context.Context, siteID uint32, currency string, period analytics.Period, against []analytics.Comparison) (analytics.Overview, error) {
+	f.sites, f.periods, f.against = append(f.sites, siteID), append(f.periods, period), append(f.against, against)
+	current := analytics.Totals{Revenue: int64(siteID) * 100, Sales: &analytics.Sales{Net: int64(siteID) * 80, Tax: int64(siteID) * 20}}
+	overview := analytics.Overview{Period: period, Currency: currency, Hourly: period.Days() == 1, Current: analytics.Stretch{Totals: current, Stock: analytics.StockViews{Views: 10, Unavailable: uint64(siteID)}}}
+	for _, comparison := range against {
+		overview.Against = append(overview.Against, analytics.Earlier{Comparison: comparison, Period: period.Against(comparison)})
+	}
+	return overview, nil
+}
+
+func (f *fakeAnalytics) TopProducts(_ context.Context, siteID uint32, _ analytics.Period, against []analytics.Period, _ int) ([]analytics.TopProduct, error) {
 	f.sites = append(f.sites, siteID)
-	return []analytics.ProductActivity{{SKU: fmt.Sprint("SKU-", siteID), Views: 1}}, nil
+	product := analytics.ProductActivity{SKU: fmt.Sprint("SKU-", siteID), Views: 1}
+	return []analytics.TopProduct{{ProductActivity: product, Against: make([]analytics.ProductTotals, len(against))}}, nil
+}
+
+func (f *fakeAnalytics) Channels(_ context.Context, siteID uint32, currency string, period analytics.Period, against []analytics.Period) (analytics.Channels, error) {
+	f.sites, f.reports = append(f.sites, siteID), append(f.reports, analytics.ByChannel)
+	row := analytics.TopChannel{Source: analytics.Source{Key: fmt.Sprint("channels-", siteID)}, Against: make([]analytics.ChannelBefore, len(against))}
+	return analytics.Channels{Period: period, Currency: currency, Rows: []analytics.TopChannel{row}}, nil
 }
 
 func (f *fakeAnalytics) Products(_ context.Context, siteID uint32, _ analytics.Period, filter analytics.ProductFilter) (analytics.ProductPage, error) {

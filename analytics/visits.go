@@ -38,6 +38,11 @@ func (v Visits) plus(other Visits) Visits {
 	}
 }
 
+const sumVisits = `sum(visits) AS count, sum(paged_visits) AS landed,
+			toUInt64(sum(paged_visits) - sum(multi_page_visits)) AS bounced, sum(pageviews) AS page_views,
+			sum(engaged_ms) AS engaged_ms, sum(product_visits) AS viewed, sum(cart_visits) AS carted,
+			sum(checkout_visits) AS checked_out, sum(purchase_visits) AS purchased`
+
 // Visits are summed, never merged: each counts once, on the day it began.
 func (c *ClickHouse) visitsByDay(ctx context.Context, siteID uint32, period, previous Period) (map[date.Date]Visits, error) {
 	var rows []struct {
@@ -46,10 +51,7 @@ func (c *ClickHouse) visitsByDay(ctx context.Context, siteID uint32, period, pre
 	}
 	err := c.conn.Select(ctx, &rows, `
 		SELECT
-			toDate(hour, ?) AS day, sum(visits) AS count, sum(paged_visits) AS landed,
-			toUInt64(sum(paged_visits) - sum(multi_page_visits)) AS bounced, sum(pageviews) AS page_views,
-			sum(engaged_ms) AS engaged_ms, sum(product_visits) AS viewed, sum(cart_visits) AS carted,
-			sum(checkout_visits) AS checked_out, sum(purchase_visits) AS purchased
+			toDate(hour, ?) AS day, `+sumVisits+`
 		FROM visit_hourly
 		WHERE site_id = ? AND (hour >= ? AND hour < ? OR hour >= ? AND hour < ?)
 		GROUP BY day`, period.timezone(), siteID, previous.start(), previous.end(), period.start(), period.end())

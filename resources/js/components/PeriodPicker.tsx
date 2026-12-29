@@ -3,7 +3,7 @@ import { lazy, Suspense, useState } from 'react';
 import { CalendarDays, ChevronDown, Check } from 'lucide-react';
 import type { DateRange } from '@daypicker/react';
 import { formatDay } from '@/lib/format';
-import { isoDay, lastDays, maxDays, type PeriodScope } from '@/lib/period';
+import { dated, isoDay, lastDays, maxDays, type PeriodScope } from '@/lib/period';
 
 const Calendar = lazy(async () => {
     const [picker] = await Promise.all([import('@daypicker/react'), import('@daypicker/react/style.css')]);
@@ -11,7 +11,7 @@ const Calendar = lazy(async () => {
 });
 
 export default function PeriodPicker({ report }: { report: PeriodScope }) {
-    const { period, change, compare, latest, today } = report;
+    const { period, change, compare, latest, today, comparing } = report;
     const last = today ?? latest;
     const [open, setOpen] = useState(false);
     const [draft, setDraft] = useState<DateRange | undefined>(period);
@@ -33,12 +33,25 @@ export default function PeriodPicker({ report }: { report: PeriodScope }) {
         >
             <Popover.Trigger className="control period" aria-label="Select date range">
                 <CalendarDays />
-                {formatDay(period.from)}
-                {year} – {formatDay(period.to)}, {period.to.getFullYear()}
+                {period.from.getTime() === period.to.getTime() ? (
+                    <>
+                        {period.to.toLocaleDateString('en-US', { weekday: 'short' })}, {dated(period)}
+                    </>
+                ) : (
+                    <>
+                        {formatDay(period.from)}
+                        {year} – {formatDay(period.to)}, {period.to.getFullYear()}
+                    </>
+                )}
                 <ChevronDown size={14} />
             </Popover.Trigger>
             <Popover.Portal>
-                <Popover.Positioner align="end" sideOffset={7} collisionPadding={8} className="overlay">
+                <Popover.Positioner
+                    align={comparing ? 'start' : 'end'}
+                    sideOffset={7}
+                    collisionPadding={8}
+                    className="overlay"
+                >
                     <Popover.Popup className="floating dates">
                         <Popover.Title>Reporting period</Popover.Title>
                         <p className="range-hint">
@@ -77,14 +90,16 @@ export default function PeriodPicker({ report }: { report: PeriodScope }) {
                                 disabled={{ after: last }}
                             />
                         </Suspense>
-                        <label className="compare">
-                            <input
-                                type="checkbox"
-                                checked={comparison}
-                                onChange={(e) => setComparison(e.target.checked)}
-                            />
-                            Compare to previous period
-                        </label>
+                        {!comparing && (
+                            <label className="compare">
+                                <input
+                                    type="checkbox"
+                                    checked={comparison}
+                                    onChange={(e) => setComparison(e.target.checked)}
+                                />
+                                Compare to previous period
+                            </label>
+                        )}
                         <footer className="flex justify-end gap-2">
                             <Popover.Close className="control">Cancel</Popover.Close>
                             <button
@@ -95,7 +110,7 @@ export default function PeriodPicker({ report }: { report: PeriodScope }) {
                                     change({
                                         from: isoDay(draft.from),
                                         to: isoDay(draft.to),
-                                        compare: comparison ? null : 'off',
+                                        ...(comparing ? {} : { compare: comparison ? null : 'off' }),
                                     });
                                     setOpen(false);
                                 }}

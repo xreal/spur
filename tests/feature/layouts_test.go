@@ -1,13 +1,16 @@
 package feature_test
 
 import (
+	"slices"
 	"testing"
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
 	"app/database/factories"
+	"app/models"
 	"app/services"
 	"app/tests"
 )
@@ -33,8 +36,8 @@ func TestTheOverviewStartsAsSpurArrangesIt(t *testing.T) {
 
 	member.Get("/admin/2").AssertOK().
 		AssertProp("board.source", "default").
-		AssertProp("board.layout.widgets.0", map[string]any{"id": "performance", "type": "panel", "size": "l", "hidden": false}).
-		AssertProp("board.default.widgets.6", map[string]any{"id": "searches", "type": "panel", "size": "m", "hidden": false})
+		AssertProp("board.layout.widgets.0", map[string]any{"id": "performance", "type": "panel", "size": "l", "least": "t", "hidden": false}).
+		AssertProp("board.default.widgets.8", map[string]any{"id": "searches", "type": "panel", "size": "s", "least": "s", "hidden": false})
 }
 
 func TestAMemberArrangesTheOverviewAndHiddenPanelsAreNeverRead(t *testing.T) {
@@ -52,18 +55,64 @@ func TestAMemberArrangesTheOverviewAndHiddenPanelsAreNeverRead(t *testing.T) {
 
 	page := member.Get("/admin/2").AssertOK().
 		AssertProp("board.source", "member").
-		AssertProp("board.layout.widgets.0", map[string]any{"id": "searches", "type": "panel", "size": "l", "hidden": false}).
-		AssertProp("board.layout.widgets.1", map[string]any{"id": "products", "type": "panel", "size": "s", "hidden": true}).
-		AssertProp("board.layout.widgets.3", map[string]any{"id": "performance", "type": "panel", "size": "l", "hidden": false}).
-		AssertInertiaMatches(func(props *webtest.JSON) { props.Count("board.layout.widgets", 7).Etc() })
+		AssertProp("board.layout.widgets.0", map[string]any{"id": "searches", "type": "panel", "size": "l", "least": "s", "hidden": false}).
+		AssertProp("board.layout.widgets.1", map[string]any{"id": "products", "type": "panel", "size": "s", "least": "s", "hidden": true}).
+		// Widgets the layout does not name yet join behind the one they follow on Spur's own board.
+		AssertProp("board.layout.widgets.3.id", "funnel").
+		AssertProp("board.layout.widgets.6.id", "performance").
+		AssertProp("board.layout.widgets.7.id", "trend").
+		AssertInertiaMatches(func(props *webtest.JSON) { props.Count("board.layout.widgets", 9).Etc() })
 
 	page.LoadDeferredProps().
 		AssertProp("searches", []map[string]any{{"query": "query-2", "searches": 2}}).
-		AssertProp("stock.current.unavailable", 2).
+		AssertProp("pulse.current.stock.unavailable", 2).
 		AssertPropMissing("products").
 		AssertPropMissing("channels")
 	if len(fake.reports) != 0 {
 		t.Fatalf("read channels %v for a board that hides them", fake.reports)
+	}
+}
+
+func TestAWidgetNeverGetsLessRoomThanItsFiguresNeed(t *testing.T) {
+	client := tests.New(t)
+	services.From(client.Context()).Analytics = &fakeAnalytics{}
+	member, _ := memberOfSecondSite(t, client)
+
+	arrange(member, "layout", widgets{
+		{"id": "products", "size": "q"},
+		{"id": "trend", "size": "s"},
+		{"id": "sales", "size": "t"},
+	})
+
+	board := member.Get("/admin/2").AssertOK()
+	board.AssertProp("board.layout.widgets.0.id", "products").AssertProp("board.layout.widgets.0.size", "s")
+	board.AssertProp("board.layout.widgets.3.id", "trend").AssertProp("board.layout.widgets.3.size", "m")
+
+	// Layouts saved before a widget had a least size are held to it when they are shown.
+	must(t, model.Create(client.Context(), &models.Board{SiteID: 2, Name: models.OverviewBoard, Layout: db.NewJSON(models.Layout{
+		Version: models.LayoutVersion, Widgets: []models.Widget{{ID: "sales", Size: models.Small}},
+	})}))
+	teammate(t, client).Get("/admin/2").AssertOK().
+		AssertProp("board.source", "team").
+		AssertProp("board.layout.widgets.0.id", "sales").
+		AssertProp("board.layout.widgets.0.size", "m")
+}
+
+func TestARowClosesWhenAWidgetIsLeftOut(t *testing.T) {
+	size := func(layout models.Layout, id string) models.Size {
+		return layout.Widgets[slices.Index(layout.IDs(), id)].Size
+	}
+	layout := models.OverviewLayout
+
+	without := layout.Without("now")
+	if slices.Contains(without.IDs(), "now") || size(without, "trend") != models.Large {
+		t.Fatalf("the trend did not take the row: %+v", without.Widgets)
+	}
+	if size(layout, "trend") != models.TwoThirds {
+		t.Fatal("leaving a widget out changed the layout it came from")
+	}
+	if size(layout.Without("searches"), "visits") != models.Large || len(layout.Without("nothing").Widgets) != len(layout.Widgets) {
+		t.Fatal("only the row of the widget left out may change")
 	}
 }
 

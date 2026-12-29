@@ -7,7 +7,7 @@ import { PanelMessage } from '@/components/Panel';
 import Retry from '@/components/Retry';
 import Arrange from './Arrange';
 import { readsAlike, type WidgetDraft } from './catalog';
-import type { Placed } from './layout';
+import { atLeast, type Placed } from './layout';
 import type { ShownWidget } from './QueryWidget';
 import type { Pickers } from './usePickers';
 import WidgetEditor from './WidgetEditor';
@@ -45,12 +45,23 @@ export default function BoardEditor({ board, url, unitUrl, pickers, preview, onC
 
     function apply(changes: WidgetDraft) {
         const target = editing.widget;
+        const least = pickers.editor?.least[changes.chart] ?? 's';
         setDraft((widgets) =>
             target
-                ? widgets.map((w) => (w.id === target.id ? { ...w, ...changes } : w))
+                ? widgets.map((w) =>
+                      w.id === target.id ? { ...w, ...changes, least, size: atLeast(w.size, least) } : w,
+                  )
                 : [
                       ...widgets,
-                      { ...changes, id: nextId(widgets), type: 'query', size: 'm', hidden: false, available: true },
+                      {
+                          ...changes,
+                          id: nextId(widgets),
+                          type: 'query',
+                          size: 'm',
+                          least,
+                          hidden: false,
+                          available: true,
+                      },
                   ],
         );
         close();

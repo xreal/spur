@@ -11,7 +11,7 @@ import {
 } from 'react';
 import Segmented from '@/components/Segmented';
 import { Grid } from './Grid';
-import { change, move, sizes, type Placed } from './layout';
+import { change, move, sizesFrom, type Placed } from './layout';
 
 type Props<W extends Placed> = {
     widgets: W[];
@@ -102,7 +102,7 @@ export default function Arrange<W extends Placed>({ widgets, onChange, title, hi
                             <span className="widget-title">{title(widget)}</span>
                             <Segmented
                                 label={'Width of ' + title(widget)}
-                                options={sizes}
+                                options={sizesFrom(widget.least)}
                                 value={widget.size}
                                 onChange={(size) => onChange((list) => change(list, widget.id, { size }))}
                             />

@@ -2,6 +2,9 @@
     --purple: oklch(55% 0.238 286);
     --wash: oklch(96% 0.023 286);
     --width: min(1120px, 91%);
+    /* The page keeps the colours of the mark; the app it leads to has its own. */
+    --accent: #6644dc;
+    --ts-chart-1: #6a4ce2;
     color: oklch(20% 0.028 277);
     background: white;
     overflow: clip;

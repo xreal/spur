@@ -21,7 +21,7 @@ type Shop = {
     speed: number;
 };
 
-const shops: Record<string, Shop> = {
+export const shops: Record<string, Shop> = {
     'Forma Studio': {
         seed: 11,
         visitors: 1650,
@@ -69,7 +69,7 @@ const shops: Record<string, Shop> = {
     },
 };
 
-const channels = [
+export const channels = [
     { key: 'organic_search', share: 0.34, conversion: 1 },
     { key: 'direct', share: 0.22, conversion: 1.35 },
     { key: 'paid_search', share: 0.16, conversion: 1.1 },
@@ -78,19 +78,19 @@ const channels = [
     { key: 'referral', share: 0.06, conversion: 0.8 },
 ];
 
-function random(seed: number) {
+export function random(seed: number) {
     let t = (seed + 0x6d2b79f5) | 0;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
-const dayNumber = (date: Date) =>
+export const dayNumber = (date: Date) =>
     Math.round(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
 
 export type Day = { visitors: number; orders: number; gross: number; refunds: number; campaign: boolean };
 
-function day(shop: Shop, date: Date): Day {
+export function day(shop: Shop, date: Date): Day {
     const n = dayNumber(date);
     const r = (k: number) => random(n * 31 + k + shop.seed * 1000);
     const weekly = [1.22, 0.9, 0.93, 0.96, 1, 1.02, 1.08][date.getDay()];
@@ -101,6 +101,14 @@ function day(shop: Shop, date: Date): Day {
     const gross = Math.round(orders * shop.aov * (0.86 + 0.28 * r(3)));
     return { visitors, orders, gross, refunds: Math.round(gross * (0.03 + 0.04 * r(4))), campaign: burst > 1 };
 }
+
+const partOf = (d: Day, part: number): Day => ({
+    ...d,
+    visitors: Math.round(d.visitors * part),
+    orders: Math.round(d.orders * part),
+    gross: Math.round(d.gross * part),
+    refunds: Math.round(d.refunds * part),
+});
 
 function sum(days: Day[]) {
     const total = days.reduce(
@@ -141,23 +149,23 @@ function salesOf(gross: number, refunds: number): PulseSales {
 }
 
 // A visitor comes back now and then; every order is a visit that purchased.
-function visitsOf(d: { visitors: number; orders: number }): Visits {
-    const count = Math.round(d.visitors * 1.24);
+export function visitsOf(d: { visitors: number; orders: number }, drift = 1): Visits {
+    const count = Math.round(d.visitors * 1.24 * drift);
     const landed = Math.round(count * 0.97);
     return {
         count,
         landed,
-        bounced: Math.round(landed * 0.41),
-        pageViews: Math.round(landed * 3.4),
-        engagedMillis: count * 84_000,
-        viewed: Math.round(count * 0.57),
-        carted: Math.round(count * 0.104),
-        checkedOut: Math.max(d.orders, Math.round(count * 0.046)),
+        bounced: Math.round((landed * 0.41) / drift ** 2),
+        pageViews: Math.round(landed * 3.4 * drift),
+        engagedMillis: Math.round(count * 84_000 * drift ** 3),
+        viewed: Math.round(count * 0.57 * drift ** 2),
+        carted: Math.round((count * 0.104) / drift),
+        checkedOut: Math.max(d.orders, Math.round(count * 0.046 * drift)),
         purchased: d.orders,
     };
 }
 
-const figures = (d: { visitors: number; orders: number; gross: number; refunds: number }): PulseTotals => ({
+export const figures = (d: { visitors: number; orders: number; gross: number; refunds: number }): PulseTotals => ({
     gross: d.gross,
     refunds: d.refunds,
     revenue: d.gross - d.refunds,
@@ -185,9 +193,12 @@ const funnels = {
     },
 } as const;
 
+/** The visits of a period; how far they got drifts a little from one to the next. */
+export const visitsIn = (shop: Shop, period: Period, people: { visitors: number; orders: number }) =>
+    visitsOf(people, 0.98 + 0.04 * random(dayNumber(period.to) * 3 + shop.seed));
+
 // The store funnel is the pulse's visits, so the two never disagree.
-function funnelCounts(t: Totals, drift: number) {
-    const visits = visitsOf(t);
+function funnelCounts(t: Totals, drift: number, visits: Visits) {
     const checkout = visits.checkedOut;
     const address = Math.round(checkout * (0.81 - drift));
     const shipping = Math.round(address * 0.88);
@@ -263,20 +274,22 @@ function split<T extends { share: number }>(whole: number, parts: T[], seed: num
     return parts.map((part, i) => ({ ...part, value: Math.round((whole * weights[i]) / total) }));
 }
 
-const hours = [
+export const hours = [
     0.2, 0.1, 0.05, 0.03, 0.03, 0.05, 0.15, 0.35, 0.55, 0.7, 0.8, 0.85, 0.95, 0.9, 0.85, 0.85, 0.9, 1, 1.1, 1.3, 1.5,
     1.45, 1, 0.5,
 ];
 const weekdays = [0.95, 0.9, 0.92, 0.97, 0.85, 0.95, 1.35];
 export const weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-export function overview(period: Period, shopName: string) {
+/** Part is how much of the period's last day is over; the same part counts of the period before. */
+export function overview(period: Period, shopName: string, part = 1) {
     const shop = shops[shopName] ?? shops['Forma Studio'];
     const length = lengthOf(period);
     const seed = dayNumber(period.from) * 7 + length + shop.seed;
     const dates = Array.from({ length }, (_, i) => shift(period.from, i));
-    const days = dates.map((date) => day(shop, date));
-    const before = dates.map((date) => day(shop, shift(date, -length)));
+    const until = (date: Date, i: number) => (i === length - 1 ? partOf(day(shop, date), part) : day(shop, date));
+    const days = dates.map(until);
+    const before = dates.map((date, i) => until(shift(date, -length), i));
     const current = sum(days);
     const previous = sum(before);
 
@@ -330,7 +343,7 @@ export function overview(period: Period, shopName: string) {
         filter: { country: '', region: '', language: '', device: '', os: '', browser: '' },
         narrows: by === 'countries' ? ['country', 'language', 'device'] : ['device', 'os', 'browser'],
         by,
-        total: visitsOf(current),
+        total: visitsIn(shop, period, current),
         rows: parts.map(({ key, value, conversion }) => {
             const orders = Math.round(value * conversion);
             const revenue = Math.round((orders * current.net) / (current.orders || 1));
@@ -338,8 +351,12 @@ export function overview(period: Period, shopName: string) {
         }),
     });
 
-    const now = funnelCounts(current, 0);
-    const then = funnelCounts(previous, 0.02);
+    const now = funnelCounts(current, 0, visitsIn(shop, period, current));
+    const then = funnelCounts(
+        previous,
+        0.02,
+        visitsIn(shop, { from: shift(period.from, -length), to: shift(period.to, -length) }, previous),
+    );
     const funnel = (key: keyof typeof funnels): Step[] =>
         funnels[key].steps.map((label, i) => ({
             label,
@@ -353,7 +370,10 @@ export function overview(period: Period, shopName: string) {
         hours.map((h, hour) => Math.round(orderShare * w * h * (0.8 + 0.4 * random(seed + d * 24 + hour)))),
     );
 
-    const median = shop.aov * 0.82;
+    // Before returns, without tax and shipping, as the overview counts it.
+    const sales = salesOf(current.gross, current.refunds);
+    const average = Math.round((sales.net + sales.returns) / (current.orders || 1));
+    const median = average * 0.82;
     const bands = Array.from({ length: 11 }, (_, i) => {
         const from = i * 50_00;
         const center = from + 25_00;
@@ -452,7 +472,7 @@ export function overview(period: Period, shopName: string) {
             netSales: true,
             orders: current.orders,
             median: Math.round(median),
-            average: shop.aov,
+            average,
             bands: bands.map(({ from, to, density }) => ({
                 from,
                 to,

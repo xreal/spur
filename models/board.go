@@ -36,13 +36,26 @@ const LayoutVersion = 2
 // wall of charts.
 const MaxWidgets = 12
 
+// Size is the part of a wide board's row a widget takes. Narrower boards
+// give it more, never less.
 type Size string
 
 const (
-	Small  Size = "s"
-	Medium Size = "m"
-	Large  Size = "l"
+	Quarter   Size = "q"
+	Small     Size = "s" // a third
+	Medium    Size = "m" // a half
+	TwoThirds Size = "t"
+	Large     Size = "l" // the whole row
 )
+
+// Sizes lists every size, the narrowest first.
+var Sizes = []Size{Quarter, Small, Medium, TwoThirds, Large}
+
+// AtLeast is the size itself, or least where the size is narrower or
+// unknown.
+func (s Size) AtLeast(least Size) Size {
+	return Sizes[max(slices.Index(Sizes, s), slices.Index(Sizes, least))]
+}
 
 // Layout lists a board's widgets in the order they appear.
 type Layout struct {
@@ -60,10 +73,13 @@ const (
 )
 
 type Widget struct {
-	ID     string     `json:"id"`
-	Type   WidgetType `json:"type"`
-	Size   Size       `json:"size"`
-	Hidden bool       `json:"hidden"`
+	ID   string     `json:"id"`
+	Type WidgetType `json:"type"`
+	Size Size       `json:"size"`
+	// Least is the narrowest size that keeps names readable and figures
+	// whole. The board decides it, so what a browser sends never counts.
+	Least  Size `json:"least"`
+	Hidden bool `json:"hidden"`
 	// A query widget describes what it shows; the catalog decides how it is
 	// read. Steps are a funnel's events in order.
 	Title string         `json:"title,omitempty"`
@@ -75,18 +91,21 @@ type Widget struct {
 // OverviewLayout is the overview as Spur arranges it, and the list of
 // widgets the overview offers.
 var OverviewLayout = Layout{Version: LayoutVersion, Widgets: []Widget{
-	{ID: "performance", Type: PanelWidget, Size: Large},
-	{ID: "visits", Type: PanelWidget, Size: Large},
-	{ID: "sales", Type: PanelWidget, Size: Medium},
-	{ID: "products", Type: PanelWidget, Size: Medium},
-	{ID: "funnel", Type: PanelWidget, Size: Large},
-	{ID: "channels", Type: PanelWidget, Size: Medium},
-	{ID: "searches", Type: PanelWidget, Size: Medium},
+	{ID: "performance", Type: PanelWidget, Size: Large, Least: TwoThirds},
+	{ID: "trend", Type: PanelWidget, Size: TwoThirds, Least: Medium},
+	{ID: "now", Type: PanelWidget, Size: Small, Least: Small},
+	{ID: "products", Type: PanelWidget, Size: Small, Least: Small},
+	{ID: "channels", Type: PanelWidget, Size: Small, Least: Small},
+	{ID: "funnel", Type: PanelWidget, Size: Small, Least: Small},
+	{ID: "sales", Type: PanelWidget, Size: Large, Least: Medium},
+	{ID: "visits", Type: PanelWidget, Size: TwoThirds, Least: Medium},
+	{ID: "searches", Type: PanelWidget, Size: Small, Least: Small},
 }}
 
 // Fit holds a stored layout to what the board offers now: widgets it no
-// longer has drop out, each widget counts once, and widgets added since
-// join at the end the way the board would show them. Only the order, size
+// longer has drop out, each widget counts once and takes at least the room
+// it needs, and widgets added since join right behind the one they follow
+// on the board. Only the order, size
 // and visibility of a widget are the member's; what it is stays the
 // board's.
 func (l Layout) Fit(offered Layout) Layout {
@@ -96,20 +115,41 @@ func (l Layout) Fit(offered Layout) Layout {
 		if !ok || fitted.has(widget.ID) {
 			continue
 		}
-		size := widget.Size
-		if !slices.Contains([]Size{Small, Medium, Large}, size) {
-			size = original.Size
+		if slices.Contains(Sizes, widget.Size) {
+			original.Size = widget.Size.AtLeast(original.Least)
 		}
-		original.Size, original.Hidden = size, widget.Hidden
+		original.Hidden = widget.Hidden
 		fitted.Widgets = append(fitted.Widgets, original)
 	}
-	for _, widget := range offered.Widgets {
-		if !fitted.has(widget.ID) {
-			fitted.Widgets = append(fitted.Widgets, widget)
+	for i, widget := range offered.Widgets {
+		if fitted.has(widget.ID) {
+			continue
 		}
+		at := len(fitted.Widgets)
+		if i > 0 {
+			at = slices.Index(fitted.IDs(), offered.Widgets[i-1].ID) + 1
+		}
+		fitted.Widgets = slices.Insert(fitted.Widgets, at, widget)
 	}
 
 	return fitted
+}
+
+// Without leaves a widget out. One that shared its row with a wider one
+// gives it the room, so the row stays closed.
+func (l Layout) Without(id string) Layout {
+	index := slices.Index(l.IDs(), id)
+	if index < 0 {
+		return l
+	}
+
+	widgets := slices.Clone(l.Widgets)
+	if index > 0 && widgets[index].Size == Small && widgets[index-1].Size == TwoThirds {
+		widgets[index-1].Size = Large
+	}
+	l.Widgets = slices.Delete(widgets, index, index+1)
+
+	return l
 }
 
 // Shows reports whether the widget is on the board and not hidden, so its

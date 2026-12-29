@@ -1,138 +1,156 @@
-import { Deferred, Head, Link, router } from '@inertiajs/react';
-import { Ban, CreditCard, Gauge, PackageX, Plug, ShieldAlert, SlidersHorizontal, Unplug } from 'lucide-react';
-import { useState } from 'react';
+import { Head, Link, router } from '@inertiajs/react';
+import { Ban, CreditCard, Gauge, Plug, ShieldAlert, SlidersHorizontal, Unplug } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { adminLayout } from '@/admin/AdminShell';
 import Attention, { type Notice } from '@/admin/Attention';
 import { daysUntil, expiresSoon, isDown, type Monitor, type VitalKey, type VitalsSummary } from '@/admin/health';
 import Loads from '@/admin/Loads';
-import type { Activity } from '@/admin/live';
-import type { Stock } from '@/admin/products';
+import type { Activity, LiveNow } from '@/admin/live';
 import { methodName, type Checkout, type Chosen } from '@/admin/sales';
-import { isCurrent, useScope, useScreenLink, type AdminProps, type Reported } from '@/admin/scope';
+import { isCurrent, useScope, useScreenLink, type AdminProps, type Days } from '@/admin/scope';
 import Board, { type Panels } from '@/boards/Board';
 import type { Board as Arranged } from '@/boards/layout';
-import type { Sources } from '@/admin/sources';
+import type { Channels } from '@/admin/sources';
 import PageHeading from '@/components/PageHeading';
 import { formatClock, number, percent } from '@/lib/format';
+import { isToday, parseDay, type PeriodScope } from '@/lib/period';
 import useMediaQuery from '@/lib/useMediaQuery';
 import useRescued from '@/lib/useRescued';
-import FunnelPanel from '@/overview/FunnelPanel';
-import { SearchesWithoutResults, TopChannels, TopProducts } from '@/overview/panels';
-import { ratio, storeFunnel, type ProductActivity, type Pulse, type ZeroResultSearch } from '@/overview/pulse';
-import PulseMetrics, { PulseSummary } from '@/overview/PulseMetrics';
+import RightNow, { KeepCurrent } from '@/overview/Now';
 import { LivePill } from '@/overview/Live';
-import SalesBreakdown from '@/overview/SalesBreakdown';
+import {
+    comparable,
+    comparisonName,
+    heldAgainst,
+    missesSales,
+    nameOf,
+    namesOf,
+    periodOf,
+    summaryOf,
+    type Comparison,
+    type Overview,
+} from '@/overview/overview';
+import { SearchesWithoutResults, TopChannels, TopProducts } from '@/overview/panels';
+import { ratio, type PulseKey, type TopProduct, type ZeroResultSearch } from '@/overview/pulse';
+import SoldOut from '@/overview/SoldOut';
+import Statement from '@/overview/Statement';
+import StoreFunnel from '@/overview/StoreFunnel';
+import Tiles from '@/overview/Tiles';
+import TrendPanel, { showTrend } from '@/overview/TrendPanel';
 import VisitsPanel from '@/overview/Visits';
 import { MonitorStatus } from '@/health/Uptime';
 import { vitalNames } from '@/overview/Vitals';
 
 type Props = AdminProps & {
     board: Arranged;
-    pulse?: Pulse & Reported;
-    products?: ProductActivity[];
+    /** The earlier stretches the figures are held against, and all this period offers. */
+    against: Comparison[];
+    comparisons: { key: Comparison; period: Days }[];
+    pulse?: Overview;
+    products?: TopProduct[];
     searches?: ZeroResultSearch[];
-    channels?: Sources;
-    stock?: Stock;
+    channels?: Channels;
     checkout?: Checkout;
     monitors: Monitor[];
     mobileVitals?: VitalsSummary;
     live?: Activity;
+    now?: LiveNow;
     /** Deferred: the start of the latest hour the tracker sent events in, ever; never on a share link. */
     tracking?: { lastHour: string | null };
 };
 
-// Only panels with a real data source appear here. The search funnel, audience and retention stay in the demo until
-// Spur reads them for a site; live figures, vitals and the checkout have their own screens and speak up here. Members
-// arrange the panels on the board; the heading and the notices stay where they are. A share link shows the team's
-// board without the operations: no live visitors, reachability or way to customize.
-export default function Home({
-    board,
-    site,
-    base,
-    shared,
-    period,
-    pulse,
-    products,
-    searches,
-    channels,
-    stock,
-    checkout,
-    monitors,
-    mobileVitals,
-    live,
-    tracking,
-}: Props) {
-    const link = useScreenLink();
-    const scope = useScope();
-    const [now] = useState(Date.now);
+// The day at a glance: six figures against two earlier stretches, how the chosen one ran, who is in the shop, and
+// what sold through which channel. Members arrange the panels on the board; the heading and the notices stay where
+// they are. A share link shows the team's board without the operations: no live visitors, reachability or way to
+// customize.
+export default function Home(props: Props) {
+    const { board, site, base, shared, period, today, against, products, searches, channels } = props;
+    const { checkout, monitors, mobileVitals, live, now, tracking } = props;
+    const pulse = useMemo(() => props.pulse && comparable(props.pulse), [props.pulse]);
+    const link = useLinkFrom(props);
+    const scope = useComparing(props);
+    const [opened] = useState(Date.now);
+    const [metric, setMetric] = useState<PulseKey>('revenue');
+    const phone = useMediaQuery('(max-width: 767px)');
+    const [customizing, setCustomizing] = useState(false);
+    const day = parseDay(today);
+    // The panels name what their figures were read for, never what the controls already ask for.
+    const name = useMemo(() => nameOf(periodOf(pulse?.period ?? period), parseDay(today)), [pulse, period, today]);
+    const names = useMemo(() => (pulse ? heldAgainst(pulse, parseDay(today)) : []), [pulse, today]);
+    // The lists arrive on their own and carry every stretch that was asked for.
+    const listed = namesOf(against, periodOf(period), day).map((asked) => ({
+        ...asked,
+        slack: names.find(({ name }) => name === asked.name)?.slack,
+        left: pulse && !names.some(({ name }) => name === asked.name),
+    }));
+
     const health = (filters?: Record<string, string>) => link('health', filters);
     // Most severe first: the shop being unreachable costs money now, a slow phone experience over the period.
     const notices = [
         ...outages(monitors, health()),
-        ...certificates(monitors, now, health()),
-        ...(mobileVitals && isCurrent(mobileVitals, period)
-            ? slowOnPhones(mobileVitals, health({ device: 'mobile' }))
-            : []),
-        ...(stock && isCurrent(stock, period)
-            ? soldOut(stock, scope.compare, (filters) => link('products', filters))
-            : []),
+        ...certificates(monitors, opened, health()),
         ...(checkout && isCurrent(checkout, period)
             ? checkoutFailures(checkout, (filters) => link('sales', filters))
             : []),
+        ...(mobileVitals && isCurrent(mobileVitals, period)
+            ? slowOnPhones(mobileVitals, health({ device: 'mobile' }))
+            : []),
     ];
-    // The pulse panels describe the period the pulse was read for, never the one the controls already ask for.
-    const figures = useScope(pulse?.period);
-    const sales = link('sales');
     // A row opens its screen filtered to it, where that screen is in reach.
     const opens = (path: string, filters: (key: string) => Record<string, string>) =>
         link(path) ? (key: string) => router.visit(link(path, filters(key))!) : undefined;
-    const phone = useMediaQuery('(max-width: 767px)');
-    const [customizing, setCustomizing] = useState(false);
     // The board waits to learn whether the site ever tracked, so a new site never flashes empty charts first.
     const trackingFailed = useRescued('tracking');
     const neverTracked = tracking?.lastHour === null;
     const showsBoard = !neverTracked && (Boolean(shared) || trackingFailed || tracking !== undefined);
+    const shows = (id: string) => board.layout.widgets.some((widget) => widget.id === id && !widget.hidden);
+
+    function choose(key: PulseKey) {
+        setMetric(key);
+        // Stacked on a phone the trend is out of sight, and choosing a figure asks to see it.
+        if (phone) requestAnimationFrame(showTrend);
+    }
+
     const panels: Panels = {
         performance: {
             title: 'Shop performance',
             prop: 'pulse',
             render: () => (
-                <Loads prop="pulse" title="Shop performance" height={phone ? 269 : 358}>
-                    {pulse && <PulseMetrics pulse={pulse} scope={figures} phone={phone} />}
-                </Loads>
-            ),
-        },
-        visits: {
-            title: 'Visits',
-            prop: 'pulse',
-            render: () => (
-                <Loads prop="pulse" title="Visits" height={108}>
-                    {pulse && <VisitsPanel pulse={pulse} compare={figures.compare} />}
-                </Loads>
-            ),
-        },
-        sales: {
-            title: 'Sales',
-            prop: 'pulse',
-            render: () => (
-                <Loads prop="pulse" title="Sales" height={108}>
-                    {pulse && <SalesBreakdown pulse={pulse} compare={figures.compare} />}
-                </Loads>
-            ),
-        },
-        funnel: {
-            title: 'Store funnel',
-            prop: 'pulse',
-            render: () => (
-                <Loads prop="pulse" title="Store funnel" height={320}>
+                <Loads prop="pulse" title="Shop performance" height={phone ? 420 : 262}>
                     {pulse && (
-                        <FunnelPanel
-                            title="Store funnel"
-                            steps={storeFunnel(pulse)}
-                            compare={figures.compare}
-                            more={sales ? { href: sales, label: 'Sales & checkout' } : undefined}
+                        <Tiles
+                            overview={pulse}
+                            names={names}
+                            chosen={metric}
+                            choose={shows('trend') ? choose : undefined}
                         />
                     )}
+                </Loads>
+            ),
+        },
+        trend: {
+            title: 'Trend',
+            prop: 'pulse',
+            render: () => (
+                <Loads prop="pulse" title="Trend" height={540}>
+                    {pulse && (
+                        <TrendPanel
+                            overview={pulse}
+                            metric={metric}
+                            name={name}
+                            names={names}
+                            height={phone ? 240 : 296}
+                        />
+                    )}
+                </Loads>
+            ),
+        },
+        now: {
+            title: 'Right now',
+            prop: 'now',
+            render: () => (
+                <Loads prop="now" title="Right now" height={540}>
+                    {now && <RightNow now={now} more={link('live')} />}
                 </Loads>
             ),
         },
@@ -140,19 +158,27 @@ export default function Home({
             title: 'Top products',
             prop: 'products',
             render: () => (
-                <Loads prop="products" title="Top products" height={108}>
-                    {products && <TopProducts products={products} open={opens('products', (sku) => ({ sku }))} />}
+                <Loads prop="products" title="Top products" height={300}>
+                    {products && (
+                        <TopProducts
+                            products={products}
+                            names={listed}
+                            more={link('products')}
+                            open={opens('products', (sku) => ({ sku }))}
+                        />
+                    )}
                 </Loads>
             ),
         },
         channels: {
-            title: 'Top channels',
+            title: 'Channels',
             prop: 'channels',
             render: () => (
-                <Loads prop="channels" title="Top channels" height={108}>
+                <Loads prop="channels" title="Channels" height={300}>
                     {channels && isCurrent(channels, period) && (
                         <TopChannels
                             channels={channels}
+                            names={listed}
                             more={link('acquisition')}
                             open={opens('acquisition', (acquisition) => ({ acquisition }))}
                         />
@@ -160,11 +186,38 @@ export default function Home({
                 </Loads>
             ),
         },
+        funnel: {
+            title: 'Store funnel',
+            prop: 'pulse',
+            render: () => (
+                <Loads prop="pulse" title="Store funnel" height={300}>
+                    {pulse && <StoreFunnel overview={pulse} names={names} more={link('sales')} />}
+                </Loads>
+            ),
+        },
+        sales: {
+            title: 'Sales statement',
+            prop: 'pulse',
+            render: () => (
+                <Loads prop="pulse" title="Sales statement" height={340}>
+                    {pulse && <Statement overview={pulse} name={name} names={names} more={link('sales')} />}
+                </Loads>
+            ),
+        },
+        visits: {
+            title: 'Visits',
+            prop: 'pulse',
+            render: () => (
+                <Loads prop="pulse" title="Visits" height={190}>
+                    {pulse && <VisitsPanel overview={pulse} names={names} />}
+                </Loads>
+            ),
+        },
         searches: {
             title: 'Searches without results',
             prop: 'searches',
             render: () => (
-                <Loads prop="searches" title="Searches without results" height={108}>
+                <Loads prop="searches" title="Searches without results" height={190}>
                     {searches && (
                         <SearchesWithoutResults searches={searches} more={link('pages', { zero: '1' }, 'search')} />
                     )}
@@ -176,22 +229,16 @@ export default function Home({
     return (
         <main className="content">
             <Head title={site.name} />
-            <PageHeading
-                report={scope}
-                summary={
-                    <Deferred data="pulse" fallback={' '} rescue={' '}>
-                        {pulse && <PulseSummary pulse={pulse} scope={figures} />}
-                    </Deferred>
-                }
-            >
+            <PageHeading report={scope} title={nameOf(scope.period, day).title} summary={summaryOf(scope, props.pulse)}>
                 {!shared && (
                     <>
-                        <LivePill activity={live} href={base + '/live'} />
+                        <LivePill activity={shows('now') ? now : live} href={base + '/live'} />
+                        <KeepCurrent key={String(shows('now'))} prop={shows('now') ? 'now' : 'live'} />
                         <Reachability monitors={monitors} href={base + '/health'} />
-                        {!customizing && (
+                        {showsBoard && !customizing && (
                             <button className="control" onClick={() => setCustomizing(true)}>
                                 <SlidersHorizontal />
-                                Customize
+                                <span>Customize</span>
                             </button>
                         )}
                     </>
@@ -206,12 +253,43 @@ export default function Home({
                     base={base}
                     customizing={customizing}
                     onClose={() => setCustomizing(false)}
+                    aside={{
+                        below: 'trend',
+                        node:
+                            pulse && isCurrent(pulse, period) && missesSales(pulse) ? (
+                                <SoldOut overview={pulse} names={names} href={link('products', { stock: 'out' })} />
+                            ) : null,
+                    }}
                 />
             )}
         </main>
     );
 }
 Home.layout = adminLayout;
+
+/** The controls of the page: its period, and which earlier stretches it is held against. */
+function useComparing({ comparisons, against, period }: Props): PeriodScope {
+    const scope = useScope(period);
+    return useMemo(() => {
+        const { period, today, change } = scope;
+        const choices = comparisons.map(({ key, period: earlier }) => ({
+            key,
+            ...comparisonName(key, period, today!),
+            period: periodOf(earlier),
+        }));
+        const choose = (keys: string[]) => change({ compare: keys.length ? keys.join(',') : 'off' });
+        return { ...scope, comparing: { choices, chosen: against, most: 2, choose } };
+    }, [scope, comparisons, against]);
+}
+
+/** Links to other screens keep the period in view, also when the page chose today by itself. */
+function useLinkFrom({ period, today }: Props) {
+    const link = useScreenLink();
+    return (path: string, filters: Record<string, string> = {}, panel?: string) => {
+        const chosen = isToday({ period: periodOf(period), today: parseDay(today) }) ? { ...period } : {};
+        return link(path, { ...chosen, ...filters }, panel);
+    };
+}
 
 // A site that never sent an event has no figures to chart, only the way to its first one.
 function NotConnected({ href }: { href: string }) {
@@ -306,31 +384,6 @@ function slowOnPhones(summary: VitalsSummary, health?: string): Notice[] {
                 </>
             ),
             action: { label: 'Web vitals', href: health },
-        },
-    ];
-}
-
-// Views of sold-out products are counted only where the shop sends its stock; no such views, no notice.
-function soldOut(
-    stock: Stock,
-    compare: boolean,
-    products: (filters: Record<string, string>) => string | undefined,
-): Notice[] {
-    const { views, unavailable } = stock.current;
-    if (!unavailable) return [];
-    const before = stock.previous.views ? stock.previous.unavailable / stock.previous.views : null;
-    return [
-        {
-            key: 'sold-out',
-            icon: <PackageX size={18} />,
-            title: percent(unavailable / views, 0) + ' of product views were for sold-out items.',
-            detail: (
-                <>
-                    {number(unavailable)} of {number(views)} views
-                    {compare && before !== null && <> · previously {percent(before, 0)}</>}
-                </>
-            ),
-            action: { label: 'Affected products', href: products({ stock: 'out' }) },
         },
     ];
 }

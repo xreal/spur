@@ -23,42 +23,47 @@
     --radius-sm: 6px;
     --radius-control: 8px;
     --radius-overlay: 12px;
-    --radius-panel: 14px;
+    --radius-panel: 12px;
 }
 
 /* Declared again wherever a theme is pinned: an inherited token keeps the colours of the theme it was resolved in. */
 :root,
 [data-theme] {
-    --ground: light-dark(#f4f4f6, #0e0e11);
-    --canvas: light-dark(#fafafb, #121215);
-    --surface: light-dark(#fff, #19191d);
-    --raised: light-dark(#fff, #232328);
-    --ink: light-dark(#17171c, #f2f2f4);
-    --secondary: light-dark(#4d4e58, #c4c5cd);
-    --muted: light-dark(#686a75, #9a9ba6);
-    --line: light-dark(#ebebef, #27272d);
-    --edge: light-dark(#e0e0e6, #34343b);
-    --hover: light-dark(#f2f2f5, #222227);
-    --track: light-dark(#f0f0f3, #25252b);
-    --pressed: light-dark(#e9e9ee, #2c2c33);
-    --accent: light-dark(#6644dc, #b3a0ff);
-    --selected: light-dark(#efebfe, #2b2547);
-    --positive: light-dark(#08794d, #69deb0);
-    --negative: light-dark(#bd4131, #ff9487);
-    --warning: light-dark(#c4650f, #ffba64);
-    --compare: light-dark(#8f919e, #70727e);
+    --ground: light-dark(#f4f4f3, #111113);
+    --canvas: light-dark(#fbfbfa, #161618);
+    --surface: light-dark(#fff, #1b1b1e);
+    --raised: light-dark(#fff, #232327);
+    --ink: light-dark(#1d1d1f, #ededef);
+    --secondary: light-dark(#4b4b50, #c1c1c8);
+    --muted: light-dark(#68686d, #a0a0a8);
+    --line: light-dark(#e8e8e6, #2a2a2f);
+    --edge: light-dark(#e0e0de, #36363c);
+    --hover: light-dark(#f3f3f1, #26262a);
+    --track: light-dark(#ececea, #2a2a2f);
+    --pressed: light-dark(#e6e6e3, #2c2c31);
+    --accent: light-dark(#1a68d1, #8fbcff);
+    --selected: light-dark(#e8f1fe, #1c2f4d);
+    --positive: light-dark(#127a48, #4cc38a);
+    --negative: light-dark(#c93131, #ff8a81);
+    --warning: light-dark(#b76a00, #f0a93b);
+    /* What a figure is held against: the first earlier stretch, then the second. */
+    --compare: light-dark(#8b8b93, #8d8d97);
+    --compare-2: light-dark(#d97a16, #e8a04f);
+    /* A row's share, drawn behind its name and figures. */
+    --bar-fill: light-dark(#eaf2fe, #1d2c44);
+    --land: light-dark(#a5a5ab, #6c6c76);
     --focus-ring: var(--accent);
-    /* Categorical order validated for CVD in both themes (dataviz validate_palette). Slot 6 folds "Other". */
-    --ts-chart-1: light-dark(#6a4ce2, #9887ef);
+    /* Neighbours stay apart for deuteranopes and protanopes in both themes. Slot 6 folds "Other". */
+    --ts-chart-1: light-dark(#1a73e8, #5b9dff);
     --ts-chart-2: light-dark(#00b894, #00a888);
     --ts-chart-3: light-dark(#f47230, #e76624);
-    --ts-chart-4: light-dark(#257de0, #338ced);
+    --ts-chart-4: light-dark(#6a4ce2, #9887ef);
     --ts-chart-5: light-dark(#ee7fac, #e24d8b);
     --ts-chart-6: var(--compare);
-    --drop: 0 1px 2px light-dark(#12122008, #0000004d);
+    --drop: 0 1px 2px light-dark(#00000008, #0000004d);
 
     /* The space between panels, and between a panel's edge and everything in it. */
-    --stack: 16px;
+    --stack: 14px;
     --inset: 16px;
     /* A pressable row or control: compact for a pointer, a finger's width on touch. */
     --target: 34px;

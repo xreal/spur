@@ -15,6 +15,16 @@ export type PeriodScope = {
     latest: Date;
     today?: Date;
     change: (changes: PeriodChanges) => void;
+    /** Where a screen can hold the period against more than the one before it. */
+    comparing?: Comparing;
+};
+
+/** The earlier periods on offer, the nearest first, and the keys of those in use. */
+export type Comparing = {
+    choices: { key: string; name: string; inText: string; period: Period }[];
+    chosen: string[];
+    most: number;
+    choose: (keys: string[]) => void;
 };
 
 export const maxDays = 90;
@@ -44,14 +54,21 @@ export function describePeriod(scope: Pick<PeriodScope, 'period' | 'latest' | 't
     const days = lengthOf(period);
     if (isToday(scope)) return 'today';
     if (period.to.getTime() === latest.getTime()) return days === 1 ? 'yesterday' : 'in the last ' + days + ' days';
+    if (lengthOf(period) === 1) return 'on ' + formatDay(period.to);
     return 'from ' + formatDay(period.from) + ' to ' + formatDay(period.to);
 }
 
 export const formatRange = ({ from, to }: Period) =>
     from.getTime() === to.getTime() ? formatDay(from) : formatDay(from) + ' – ' + formatDay(to);
 
-export function readPeriod(params: URLSearchParams, latest: Date): Period {
+/** A range with its year where that is not the current one. */
+export const dated = (period: Period) => {
+    const year = period.to.getFullYear();
+    return formatRange(period) + (year === new Date().getFullYear() ? '' : ', ' + year);
+};
+
+export function readPeriod(params: URLSearchParams, latest: Date, fallback = lastDays(30, latest)): Period {
     const from = parseDay(params.get('from') ?? '');
     const to = parseDay(params.get('to') ?? '');
-    return from <= to && to <= latest && lengthOf({ from, to }) <= maxDays ? { from, to } : lastDays(30, latest);
+    return from <= to && to <= latest && lengthOf({ from, to }) <= maxDays ? { from, to } : fallback;
 }

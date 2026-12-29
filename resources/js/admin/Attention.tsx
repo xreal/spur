@@ -8,8 +8,8 @@ export type Notice = {
     icon: ReactNode;
     title: ReactNode;
     detail?: ReactNode;
-    /** Without href where the screen with the cases is out of reach, such as on a share link. */
-    action: { label: string; href?: string };
+    /** Without a way in where the screen with the cases is out of reach, such as on a share link. */
+    action: { label: string; href?: string; open?: () => void };
 };
 
 const most = 3;
@@ -22,20 +22,32 @@ export default function Attention({ notices = [] }: { notices?: Notice[] }) {
     if (!notices.length) return null;
     return (
         <section className="attention-list" aria-label="Needs attention">
-            {notices.slice(0, most).map(({ key, icon, title, detail, action }) => (
-                <div key={key} className="panel attention">
-                    <span className="attention-icon">{icon}</span>
-                    <p>
-                        <strong>{title}</strong>
-                        {detail && <span>{detail}</span>}
-                    </p>
-                    {action.href && (
-                        <Link className="control" href={action.href}>
-                            {action.label} <ArrowUpRight />
-                        </Link>
-                    )}
-                </div>
+            {notices.slice(0, most).map(({ key, ...notice }) => (
+                <AttentionRow key={key} {...notice} />
             ))}
         </section>
+    );
+}
+
+export function AttentionRow({ icon, title, detail, action }: Omit<Notice, 'key'>) {
+    return (
+        <div className="panel attention">
+            <span className="attention-icon">{icon}</span>
+            <p>
+                <strong>{title}</strong>
+                {detail && <span>{detail}</span>}
+            </p>
+            {action.href ? (
+                <Link className="control" href={action.href}>
+                    {action.label} <ArrowUpRight />
+                </Link>
+            ) : (
+                action.open && (
+                    <button className="control" onClick={action.open}>
+                        {action.label} <ArrowUpRight />
+                    </button>
+                )
+            )}
+        </div>
     );
 }

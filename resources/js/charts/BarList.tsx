@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { number } from '@/lib/format';
 
-/** A column that needs room steps aside in a half-width list, or only on a phone; the name and the strong figure stay. */
-type Column<T> = { label: string; value: (row: T) => ReactNode; strong?: boolean; needs?: 'full' | 'half' };
+/** A column that needs room steps aside in a half-width list, in a narrow third, or only on a phone; the name and the strong figure stay. */
+type Column<T> = { label: string; value: (row: T) => ReactNode; strong?: boolean; needs?: 'full' | 'half' | 'third' };
 
 type Props<T> = {
     rows: T[];
@@ -42,7 +42,9 @@ export default function BarList<T>({ rows, caption, name, label, measure, column
                 {shown.map((row) => {
                     const content = (
                         <>
-                            <span className="bar" style={{ inlineSize: (100 * measure(row)) / max + '%' }} />
+                            {measure(row) > 0 && (
+                                <span className="bar" style={{ inlineSize: (100 * measure(row)) / max + '%' }} />
+                            )}
                             <span className="bar-label">{label(row)}</span>
                         </>
                     );

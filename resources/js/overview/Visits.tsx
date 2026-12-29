@@ -1,9 +1,11 @@
 import { Files, Footprints, LogOut, Timer } from 'lucide-react';
-import Delta from '@/components/Delta';
 import Panel, { PanelMessage } from '@/components/Panel';
 import Stats, { type Stat } from '@/components/Stats';
+import { casesOf } from '@/lib/change';
 import { duration, number, percent } from '@/lib/format';
-import { ratio, type Pulse, type Totals } from './pulse';
+import Change from './Change';
+import type { Name, Overview } from './overview';
+import { ratio, type Totals } from './pulse';
 
 type Figure = {
     label: string;
@@ -50,8 +52,15 @@ const figures: Figure[] = [
     },
 ];
 
-export default function VisitsPanel({ pulse, compare }: { pulse: Pulse; compare: boolean }) {
-    const { current, previous } = pulse;
+/** What a figure rests on: the visits, the fewer of both sides for an average, or those that bounced. */
+function casesBehind({ visits: then }: Totals, label: string, { visits: now }: Totals) {
+    if (label === 'Visits') return then.count;
+    if (label === 'Bounce rate') return casesOf(then.bounced, then.landed, now.landed);
+    return Math.min(now.count, then.count);
+}
+
+export default function VisitsPanel({ overview, names }: { overview: Overview; names: Name[] }) {
+    const current = overview.current.totals;
     if (current.visits.count === 0) {
         return (
             <Panel title="Visits">
@@ -65,13 +74,33 @@ export default function VisitsPanel({ pulse, compare }: { pulse: Pulse; compare:
             <Stats
                 items={figures.map(({ label, icon, value, format, detail, inverse, points }) => {
                     const now = value(current);
-                    const before = value(previous);
                     return {
                         label,
                         icon,
                         value: now === null ? '–' : format(now),
-                        delta: compare && now !== null && before !== null && (
-                            <Delta current={now} previous={before} inverse={inverse} points={points} />
+                        delta: now !== null && names.length > 0 && (
+                            <ul className="stat-against">
+                                {names.map(({ name, short, slack }, i) => {
+                                    const then = overview.against[i]?.totals;
+                                    return (
+                                        <li key={name}>
+                                            <span>{short}</span>
+                                            <Change
+                                                now={now}
+                                                then={then && value(then)}
+                                                rule={{
+                                                    inverse,
+                                                    points,
+                                                    pieces: label === 'Visits',
+                                                    cases: then && casesBehind(then, label, current),
+                                                    tolerance: label === 'Visits' ? slack : 0,
+                                                }}
+                                                name={name}
+                                            />
+                                        </li>
+                                    );
+                                })}
+                            </ul>
                         ),
                         detail: now === null ? undefined : detail(current),
                     };

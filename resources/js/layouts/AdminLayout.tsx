@@ -57,7 +57,6 @@ function ShopName({ shop }: { shop: Shop }) {
             </span>
             <span className="shop-name">
                 <strong>{shop.name}</strong>
-                <small>Online shop</small>
             </span>
         </>
     );
@@ -71,12 +70,8 @@ export default function AdminLayout(props: Props) {
     const [menu, setMenu] = useState(false);
     const sidebar = (
         <>
-            <header className="brand">
-                <img src="/mark.svg" width="31" height="31" alt="" />
-                <span>{name}</span>
-            </header>
-            {props.shop &&
-                (props.selectShop ? (
+            {props.shop ? (
+                props.selectShop ? (
                     <Options
                         label="Switch shop"
                         className="shop control"
@@ -95,7 +90,13 @@ export default function AdminLayout(props: Props) {
                     <div className="shop control">
                         <ShopName shop={props.shop} />
                     </div>
-                ))}
+                )
+            ) : (
+                <header className="brand">
+                    <img src="/mark.svg" width="31" height="31" alt="" />
+                    <span>{name}</span>
+                </header>
+            )}
             <nav
                 onClick={(e) => {
                     if ((e.target as Element).closest('button,a')) setMenu(false);

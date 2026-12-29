@@ -1,4 +1,4 @@
-import type { Chart, Dimension, Operator, Query, QueryWidget } from './layout';
+import type { Chart, Dimension, Operator, Query, QueryWidget, Size } from './layout';
 
 /** What a metric's values count. A merchant's event value measures money, seconds, pieces or a plain number. */
 export type Unit =
@@ -31,7 +31,14 @@ export type Metric = {
 export type CustomEvent = { name: string; props: string[] };
 
 /** What the widget editor offers: the catalog, the site's own events and what each event's value measures. */
-export type Editor = { metrics: Metric[]; events: CustomEvent[]; units: Record<string, Unit>; measures: Unit[] };
+export type Editor = {
+    metrics: Metric[];
+    events: CustomEvent[];
+    units: Record<string, Unit>;
+    measures: Unit[];
+    /** The narrowest size of each chart. */
+    least: Record<Chart, Size>;
+};
 
 /** The part of a query widget its editor changes. */
 export type WidgetDraft = Pick<QueryWidget, 'title' | 'chart' | 'query' | 'steps'>;

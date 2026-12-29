@@ -26,7 +26,9 @@ import (
 
 type Analytics interface {
 	Pulse(ctx context.Context, siteID uint32, currency string, period analytics.Period) (analytics.Pulse, error)
-	TopProducts(ctx context.Context, siteID uint32, period analytics.Period, limit int) ([]analytics.ProductActivity, error)
+	Overview(ctx context.Context, siteID uint32, currency string, period analytics.Period, against []analytics.Comparison) (analytics.Overview, error)
+	TopProducts(ctx context.Context, siteID uint32, period analytics.Period, against []analytics.Period, limit int) ([]analytics.TopProduct, error)
+	Channels(ctx context.Context, siteID uint32, currency string, period analytics.Period, against []analytics.Period) (analytics.Channels, error)
 	Products(ctx context.Context, siteID uint32, period analytics.Period, filter analytics.ProductFilter) (analytics.ProductPage, error)
 	ProductDetail(ctx context.Context, siteID uint32, period analytics.Period, sku string) (analytics.ProductDetail, error)
 	Stock(ctx context.Context, siteID uint32, period analytics.Period) (analytics.Stock, error)

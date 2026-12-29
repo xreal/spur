@@ -372,7 +372,7 @@ function Stock() {
                     Bei {percent.format(product.unavailable / product.views)} der {count.format(product.views)} Aufrufe
                     war „{product.name}“ ausverkauft. Vergleiche die Produkte im Demo-Shop oder öffne die Detailansicht.
                 </p>
-                <Link href={'/demo?view=products&sku=' + product.sku}>
+                <Link href={'/demo?shop=forma&view=products&sku=' + product.sku}>
                     Produkt ansehen <ArrowUpRight size={17} />
                 </Link>
             </div>

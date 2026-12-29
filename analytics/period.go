@@ -42,17 +42,22 @@ func (p Period) last(n int) Period {
 }
 
 // Previous is the period of the same length that ends the day before p
-// starts, cut at the same time of day as p. Rollups count whole hours, so
-// the cut rounds to the nearest one: today at 9:40 compares with yesterday
-// until 10:00, today at 9:05 with yesterday until 9:00.
+// starts, cut at the same time of day as p.
 func (p Period) Previous() Period {
-	previous := LastDays(p.From.AddDays(-1), p.Days())
-	previous.zone = p.zone
+	return p.before(p.Days())
+}
+
+// before is p as it was days earlier, cut at the same time of day. Rollups
+// count whole hours, so the cut rounds to the nearest one: today at 9:40
+// compares with yesterday until 10:00, today at 9:05 with yesterday until
+// 9:00.
+func (p Period) before(days int) Period {
+	earlier := Period{From: p.From.AddDays(-days), To: p.To.AddDays(-days), zone: p.zone}
 	if !p.now.IsZero() {
-		previous.now = p.now.AddDate(0, 0, -p.Days()).Round(time.Hour)
+		earlier.now = p.now.AddDate(0, 0, -days).Round(time.Hour)
 	}
 
-	return previous
+	return earlier
 }
 
 // Rollups count per UTC hour, and an hour belongs to the day it starts in.

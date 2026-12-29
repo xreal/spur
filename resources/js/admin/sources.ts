@@ -30,6 +30,15 @@ export type Sources = Reported & {
     untracked: { orders: number; revenue: number };
 };
 
+/**
+ * A channel group beside what it brought in each earlier stretch, in the order they were asked for. Revenue is null
+ * where that stretch measured money differently: net sales never stand against what buyers paid.
+ */
+export type TopChannel = Source & { against: { visits: number; orders: number; revenue: number | null }[] };
+
+/** All channel groups of a period, the ones that brought the most money first. */
+export type Channels = Reported & { currency: string; netSales: boolean; rows: TopChannel[] };
+
 /** A period's money per day and channel group; the orders without a tracked visit have the empty key. */
 export type ChannelRevenue = Reported & {
     filter: SourceFilter;

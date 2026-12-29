@@ -1,5 +1,6 @@
-/* Boards: a 12-column grid of fixed widths. S, M and L take a third, half and all of a wide board, widen as it
-   narrows, and stack on a phone, so no arrangement can produce a cramped panel. */
+/* Boards: a 12-column grid of fixed widths. A widget takes a quarter, a third, half, two thirds or all of a wide
+   board, widens as it narrows, and stacks on a phone. No widget is offered a width its names and figures do not fit
+   in, so no arrangement can produce a cramped panel. */
 .board {
     container: board / inline-size;
 }
@@ -20,16 +21,29 @@
     flex: 1;
 }
 @container board (width >= 640px) {
-    .widget[data-size='s'] {
+    .widget:is([data-size='q'], [data-size='s']) {
         grid-column: span 6;
+    }
+    /* Whatever stands in a row of its own leaves no gap beside the widget before it. */
+    .board-grid {
+        grid-auto-flow: dense;
     }
 }
 @container board (width >= 940px) {
+    .board-grid {
+        grid-auto-flow: row;
+    }
+    .widget[data-size='q'] {
+        grid-column: span 3;
+    }
     .widget[data-size='s'] {
         grid-column: span 4;
     }
     .widget[data-size='m'] {
         grid-column: span 6;
+    }
+    .widget[data-size='t'] {
+        grid-column: span 8;
     }
 }
 

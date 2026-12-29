@@ -46,11 +46,14 @@ const (
 
 // Scope is the site a screen reports on and the period in the site's own
 // days. Now is the request's time in the site's zone. Compare only says
-// whether the screen shows the period before. Member is who the screen is
-// for; it is zero on a share link, which reads as nobody in particular.
+// whether the screen shows earlier periods. Asked says that the link named
+// the period, rather than leaving it to the screen. Member is who the
+// screen is for; it is zero on a share link, which reads as nobody in
+// particular.
 type Scope struct {
 	Site    Site
 	Period  analytics.Period
+	Asked   bool
 	Today   date.Date
 	Now     time.Time
 	Compare bool
@@ -151,7 +154,7 @@ func ScopeOf(ctx context.Context, site Site, asked PeriodQuery) (Scope, error) {
 		period = analytics.LastDays(today.AddDays(-1), defaultDays)
 	}
 
-	return Scope{Site: site, Period: period.AsOf(now), Today: today, Now: now, Compare: true}, nil
+	return Scope{Site: site, Period: period.AsOf(now), Asked: ok, Today: today, Now: now, Compare: true}, nil
 }
 
 // With carries scope to the screen handlers, which read it with From.

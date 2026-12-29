@@ -4,14 +4,14 @@ test.use({ baseURL: process.env.ADMIN_URL ?? 'http://127.0.0.1:8000' });
 
 test('a range is a draft until applied; closing a drilldown restores the filtered list', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/demo?view=products');
+    await page.goto('/demo?shop=forma&view=products');
     const calendar = page.getByRole('button', { name: 'Select date range' });
     await calendar.click();
-    await page.getByText('7 days', { exact: true }).click();
+    await page.locator('.dates').getByText('7 days', { exact: true }).click();
     await page.keyboard.press('Escape');
     await expect(page.locator('.metric').first()).toContainText('5,000');
     await calendar.click();
-    await page.getByText('7 days', { exact: true }).click();
+    await page.locator('.dates').getByText('7 days', { exact: true }).click();
     await page.getByText('Apply', { exact: true }).click();
     await expect(page).toHaveURL(/from=/);
     const search = page.getByRole('searchbox');
@@ -30,7 +30,7 @@ test('a range is a draft until applied; closing a drilldown restores the filtere
 
 test('the overview drills into a product and Back returns with the period intact', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/demo');
+    await page.goto('/demo?shop=forma');
     await page.getByRole('button', { name: 'Last 7 days' }).click();
     await expect(page).toHaveURL(/from=/);
     const products = page.getByRole('region', { name: 'Top products' });
@@ -44,7 +44,7 @@ test('the overview drills into a product and Back returns with the period intact
 
 test('selection survives docking and Escape closes one layer at a time', async ({ page }) => {
     await page.setViewportSize({ width: 1679, height: 970 });
-    await page.goto('/demo?view=products&sku=SR-108');
+    await page.goto('/demo?shop=forma&view=products&sku=SR-108');
     await expect(page.getByRole('dialog')).toContainText('40%');
     await page.setViewportSize({ width: 1680, height: 970 });
     const inspector = page.getByRole('complementary', { name: 'Inspector' });
@@ -62,7 +62,7 @@ test('selection survives docking and Escape closes one layer at a time', async (
 test.describe('tablet navigation', () => {
     test.use({ hasTouch: true, viewport: { width: 768, height: 1024 }, reducedMotion: 'reduce' });
     test('stock view, touch inspection and isolated shop switch', async ({ page }) => {
-        await page.goto('/demo?view=overview');
+        await page.goto('/demo?shop=forma&view=overview');
         await page.getByRole('button', { name: 'Affected products' }).tap();
         await expect(page.locator('tbody tr')).toHaveCount(4);
         await page.locator('.product').first().tap();
@@ -82,7 +82,7 @@ test.describe('tablet navigation', () => {
 
 test('phone starts compact and keeps theme, comparison and favorites scoped correctly', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/demo?view=products');
+    await page.goto('/demo?shop=forma&view=products');
     await expect(page.locator('.chart')).toHaveCount(0);
     await page.getByText('Show trend').click();
     await expect(page.locator('.chart svg').first()).toBeVisible();
@@ -105,3 +105,62 @@ test('phone starts compact and keeps theme, comparison and favorites scoped corr
     await page.getByRole('menuitemradio', { name: 'Atelier Oslo' }).click();
     await expect(page.locator('.empty')).toContainText('Star a product');
 });
+
+test('the running day stands against two earlier ones, and a figure tells what moved it', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 950 });
+    await page.goto('/demo');
+    await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+    await expect(page.locator('.page-title')).toContainText('Comparisons stop at 14:00.');
+    const trend = page.getByRole('region', { name: 'Net sales' });
+    await expect(trend.locator('.line-keys li')).toHaveCount(3);
+
+    await page.getByRole('button', { name: /^Orders/ }).click();
+    const orders = page.getByRole('region', { name: 'Orders', exact: true });
+    await expect(orders.locator('.reasons li')).toHaveCount(2);
+
+    // A third comparison takes the place of the second.
+    const compare = page.getByRole('button', { name: /^Compare vs\./ });
+    await compare.click();
+    await page.getByRole('menuitemcheckbox', { name: /^Last year/ }).click();
+    await expect(page).toHaveURL(/compare=previous%2Cyear/);
+    await page.getByRole('menuitemcheckbox', { name: 'No comparison' }).click();
+    await expect(page.locator('.tile-against')).toHaveCount(0);
+    await expect(orders.locator('.reasons')).toHaveCount(0);
+});
+
+for (const width of [360, 390, 768, 1024, 1100, 1280, 1440, 1920]) {
+    // Large amounts with long headings, then a day of last year against the two longest names.
+    const periods = [
+        `from=${daysAgo(90)}&to=${daysAgo(1)}`,
+        `from=${daysAgo(1)}&to=${daysAgo(1)}`,
+        `from=${daysAgo(370)}&to=${daysAgo(370)}&compare=month,year`,
+    ];
+    test(`nothing in the overview is cut off at ${width} px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        for (const period of periods) {
+            await page.goto('/demo?' + period);
+            await expect(page.locator('.trend svg').first()).toBeVisible();
+            const cut = await page.evaluate(() => {
+                const figures =
+                    '.tile-body, .tile-against > span, .bar-list td, .steps td, .statement td, .now dd, .reasons li > *';
+                // Products may be longer than any place; channels and steps are known and have to fit.
+                const names = 'section[aria-label="Channels"] .name > span, .steps th';
+                return [...document.querySelectorAll<HTMLElement>(figures + ',' + names)]
+                    .filter((el) => el.offsetParent)
+                    .filter((el) => {
+                        const card = el.closest('.panel')!.getBoundingClientRect();
+                        const { left, right } = el.getBoundingClientRect();
+                        return el.scrollWidth > el.clientWidth + 1 || left < card.left || right > card.right;
+                    })
+                    .map((el) => el.textContent);
+            });
+            expect(cut, period).toEqual([]);
+            expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+        }
+    });
+}
+
+function daysAgo(days: number) {
+    const now = new Date();
+    return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() - days)).toISOString().slice(0, 10);
+}

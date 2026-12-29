@@ -6,13 +6,16 @@ import { metrics, type Metric } from './metrics';
 export const categories = ['Seating', 'Lighting', 'Tables'];
 // Demo shops of very different sizes, so volume-dependent views can be seen side by side.
 export const demoShops = [
-    { slug: null, name: 'Forma Studio' },
+    { slug: null, name: 'Nordhaus Home' },
+    { slug: 'forma', name: 'Forma Studio' },
     { slug: 'atelier', name: 'Atelier Oslo' },
-    { slug: 'nordhaus', name: 'Nordhaus Home' },
 ];
 
-// The demo reports complete days only.
-export const yesterday = shift(new Date(), -1);
+// The overview follows the running day, which in the demo always stands at the same hour. Everything else reports
+// complete days only.
+export const today = shift(new Date(), 0);
+export const yesterday = shift(today, -1);
+export const demoHour = 14;
 
 type Changes = Partial<
     Record<
@@ -24,9 +27,14 @@ type Changes = Partial<
 export function useReport() {
     const { url, props } = usePage();
     const params = new URL(url, location.origin).searchParams;
-    const period = useMemo(() => readPeriod(params, yesterday), [params.get('from'), params.get('to')]);
     const layout = params.get('layout');
-    const view = params.get('view');
+    const asked = params.get('view');
+    const view = asked === 'products' || asked === 'starred' ? asked : 'overview';
+    const running = view === 'overview';
+    const period = useMemo(
+        () => (running ? readPeriod(params, today, { from: today, to: today }) : readPeriod(params, yesterday)),
+        [params.get('from'), params.get('to'), running],
+    );
     const sku = params.get('sku');
     const order = params.get('sort') ?? '';
     const metric = order.replace(/^-/, '');
@@ -59,10 +67,12 @@ export function useReport() {
     return {
         period,
         latest: yesterday,
+        today: running ? today : undefined,
         compare: params.get('compare') !== 'off',
         shop: demoShops.find((s) => s.slug === params.get('shop'))?.name ?? demoShops[0].name,
         layout: layout === 'clarity' || layout === 'workspace' ? layout : 'precision',
-        view: view === 'products' || view === 'starred' ? view : 'overview',
+        view,
+        comparison: params.get('compare'),
         category: category && categories.includes(category) ? category : null,
         sort,
         ascending: !!order && !order.startsWith('-'),

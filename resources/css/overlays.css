@@ -38,6 +38,28 @@
     color: var(--accent);
 }
 
+/* A choice may carry a note, and in a menu of several a check that keeps its place while it is off. */
+.option small {
+    margin-inline-start: auto;
+    padding-inline-start: 18px;
+    color: var(--muted);
+    font-size: var(--text-xs);
+}
+.option-check[data-unchecked] {
+    visibility: hidden;
+}
+.option-check {
+    margin-inline-start: auto;
+}
+.option small + .option-check {
+    margin-inline-start: 0;
+}
+.option-line {
+    height: 1px;
+    margin: 5px 0;
+    background: var(--line);
+}
+
 /* One task in the middle of the screen, its title and the way out above it. */
 .modal {
     position: fixed;

@@ -51,17 +51,19 @@ export default function DemoLayout({ children }: { children: ReactNode }) {
     const tools = (
         <>
             <span className="demo-tag">Demo data</span>
-            <Options
-                label="Compare layouts"
-                value={layout}
-                items={layouts}
-                onChange={(layout) => change({ layout }, true)}
-                className="layout-picker control"
-            >
-                <Columns2 />
-                <span>{layouts.find((item) => item.value === layout)?.label}</span>
-                <ChevronDown size={14} />
-            </Options>
+            {view !== 'overview' && (
+                <Options
+                    label="Compare layouts"
+                    value={layout}
+                    items={layouts}
+                    onChange={(layout) => change({ layout }, true)}
+                    className="layout-picker control"
+                >
+                    <Columns2 />
+                    <span>{layouts.find((item) => item.value === layout)?.label}</span>
+                    <ChevronDown size={14} />
+                </Options>
+            )}
         </>
     );
     return (

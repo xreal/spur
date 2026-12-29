@@ -1,10 +1,11 @@
-import { Link, usePoll } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { lazy, Suspense, useMemo } from 'react';
-import { pollEvery, windowName, type Activity, type LiveNow, type OrderBucket } from '@/admin/live';
+import { windowName, type Activity, type LiveNow, type OrderBucket } from '@/admin/live';
 import { measureName } from '@/admin/sources';
 import BarList from '@/charts/BarList';
 import type { Column } from '@/charts/Columns';
 import Delta from '@/components/Delta';
+import Name from '@/components/Name';
 import { PanelMessage } from '@/components/Panel';
 import { formatClock, moneyIn, number } from '@/lib/format';
 import useRescued from '@/lib/useRescued';
@@ -98,7 +99,7 @@ export default function Live({ live }: { live: LiveNow }) {
                         rows={live.products}
                         rowKey={(p) => p.key}
                         measure={(p) => p.visitors}
-                        label={(p) => <span className="code">{p.key}</span>}
+                        label={(p) => <Name among={live.products.map(({ key }) => key)}>{p.key}</Name>}
                         columns={[{ label: 'Visitors', value: (p) => number(p.visitors), strong: true }]}
                     />
                 ) : (
@@ -139,17 +140,19 @@ export default function Live({ live }: { live: LiveNow }) {
 }
 
 /**
- * The shop right now in a few words, the way into Live. It stays current while the page is open and says nothing
- * while its figures are missing or could not be refreshed: an old count would pass for a current one.
+ * The shop right now in two words, the way into Live. The page keeps it current, and it says nothing while its figures are missing or could not be refreshed: an old count would pass for a current one.
  */
 export function LivePill({ activity, href }: { activity?: Activity; href: string }) {
     const failed = useRescued('live');
-    usePoll(pollEvery * 3, { only: ['live'] }, { background: 'pause', mode: 'rest' });
     if (!activity || failed) return null;
     return (
-        <Link className="control live-pill" href={href} aria-label="Visitors and carts right now, open Live">
+        <Link
+            className="control live-pill"
+            href={href}
+            aria-label={visitors(activity.active) + ' right now, open Live'}
+        >
             <span className="status" data-tone={activity.active ? 'positive' : undefined}>
-                {number(activity.active)} active · {number(activity.carts)} {activity.carts === 1 ? 'cart' : 'carts'}
+                {number(activity.active)} live
             </span>
         </Link>
     );

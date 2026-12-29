@@ -16,6 +16,12 @@
     }
 }
 
+/* Where a long screen turns to something else. */
+.chapter {
+    margin-block-start: 18px;
+    font-size: var(--text-md);
+}
+
 /* Web vitals: how fast the shop feels, what slowness costs, and where to fix it first. */
 .vitals-body {
     display: grid;
@@ -97,31 +103,23 @@
 .attention {
     display: flex;
     align-items: center;
-    gap: 14px;
-    padding: 12px var(--inset);
+    gap: 10px;
+    padding: 8px 8px 8px 14px;
 }
 .attention-icon {
-    display: grid;
-    place-items: center;
     flex: none;
-    width: 34px;
-    height: 34px;
-    border-radius: var(--radius-control);
     color: var(--warning);
-    background: color-mix(in oklch, var(--warning) 12%, var(--surface));
 }
 .attention p {
-    display: grid;
-    gap: 2px;
     flex: 1 1 0;
     min-width: 0;
     font-size: var(--text-sm);
     color: var(--muted);
 }
 .attention p strong {
+    margin-inline-end: 6px;
     color: var(--ink);
     font-weight: var(--font-weight-semibold);
-    font-size: var(--text-base);
 }
 
 /* A site without its first event: what is missing and the one way to it, in place of empty charts. */
@@ -151,5 +149,506 @@
     }
     .attention .control {
         width: 100%;
+    }
+}
+
+/* A name longer than its place ends in an ellipsis; where the end tells names apart, the middle gives way. */
+.name {
+    display: inline-flex;
+    min-width: 0;
+    max-width: 100%;
+}
+.name > span {
+    white-space: pre;
+}
+.name > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+/* The beginning keeps enough to be read; past that the end gives way as well. */
+.name:has(> span + span) > span:first-child {
+    flex-shrink: 99999;
+    min-width: 7ch;
+}
+.name > span + span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* How the lines of a comparison are drawn, wherever one is named: now, the first earlier stretch, the second. */
+.line-key {
+    display: inline-block;
+    flex: none;
+    width: 14px;
+    border-block-start: 2px solid var(--ts-chart-1);
+}
+.line-key[data-line='1'] {
+    border-block-start: 2px dashed var(--compare);
+}
+.line-key[data-line='2'] {
+    border-block-start: 2px dotted var(--compare-2);
+}
+
+/* The six figures: what it is now, what it was, and the shape of the day. Each tile is as wide as its own figures
+   need, so a narrower board shows fewer beside each other; never more than three, or six would leave a gap. */
+.tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(296px, (100% - 2 * var(--stack)) / 3)), 1fr));
+    gap: var(--stack);
+}
+.tile {
+    overflow: hidden;
+    text-align: start;
+}
+.tile-body {
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr) auto;
+    grid-template-rows: 1fr auto;
+    align-items: start;
+    gap: 8px 12px;
+    height: 100%;
+    padding: 12px var(--inset) 0;
+}
+/* Too narrow for the earlier figures beside this one: they go below it, and the curve takes their place. */
+@container (width < 364px) {
+    .tile-body {
+        gap: 6px 16px;
+        padding-block-end: 12px;
+    }
+    .tile-body .tile-against {
+        grid-row: 2;
+        grid-column: 1 / -1;
+        grid-template-columns: 1fr auto minmax(62px, auto);
+    }
+    .tile-body .spark {
+        grid-row: 1;
+        grid-column: 2;
+        align-self: center;
+        width: 118px;
+        margin-inline: 0;
+    }
+}
+/* On a phone all six stand above the trend, so each is only as tall as its figures. */
+@media (width < 768px) {
+    .tile .tile-body {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 4px 12px;
+        padding: 9px 14px 10px;
+    }
+    .tile .tile-against {
+        grid-template-columns: auto auto minmax(58px, auto);
+        padding-block-start: 0;
+    }
+    .tile .spark,
+    .tile .line-key {
+        display: none;
+    }
+}
+.tile[aria-pressed='true'] {
+    border-color: var(--ts-chart-1);
+    box-shadow: 0 0 0 1px var(--ts-chart-1);
+}
+.tile-figure {
+    display: grid;
+    gap: 2px;
+}
+.tile-name {
+    color: var(--muted);
+    font-size: var(--text-sm);
+    font-weight: var(--font-weight-medium);
+    white-space: nowrap;
+}
+.tile-figure strong {
+    font-size: 23px;
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: -0.022em;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+}
+.tile-against {
+    display: grid;
+    grid-template-columns: auto auto auto;
+    gap: 3px 8px;
+    padding-block-start: 1px;
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.tile-against > span {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+    justify-items: end;
+}
+.tile-against > span > span:first-child {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    justify-self: start;
+    color: var(--muted);
+}
+.tile-against .line-key {
+    width: 10px;
+}
+.spark {
+    display: block;
+    grid-column: 1 / -1;
+    width: calc(100% + 2 * var(--inset));
+    height: 34px;
+    margin-inline: calc(-1 * var(--inset));
+    fill: none;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+.spark path {
+    vector-effect: non-scaling-stroke;
+}
+.spark-now {
+    stroke: var(--ts-chart-1);
+    stroke-width: 1.6;
+}
+.spark-then {
+    stroke: var(--compare);
+    stroke-width: 1.25;
+    stroke-dasharray: 3 3;
+}
+.spark-area {
+    fill: color-mix(in oklch, var(--ts-chart-1) 10%, transparent);
+}
+
+/* The trend: what each line stands for with its figure, the lines, then what made the difference. */
+.widget > #trend {
+    display: flex;
+    flex-direction: column;
+}
+.line-keys {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    padding: 0 var(--inset);
+    color: var(--muted);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+}
+.line-keys li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.line-keys b {
+    color: var(--ink);
+    font-weight: var(--font-weight-medium);
+}
+.trend {
+    padding: 6px var(--inset) 12px 10px;
+    color: var(--muted);
+}
+.trend .panel-note {
+    padding: 4px 0 0 6px;
+}
+.lines-tip {
+    display: grid;
+    grid-template-columns: auto auto 1fr auto;
+    gap: 3px 7px;
+    min-width: 176px;
+    padding: 8px 10px;
+    border: 1px solid var(--edge);
+    border-radius: var(--radius-control);
+    color: var(--ink);
+    background: var(--raised);
+    box-shadow: 0 6px 20px light-dark(#1213251f, #0006);
+    font-size: var(--text-xs);
+}
+.lines-tip strong {
+    grid-column: 1 / -1;
+    color: var(--muted);
+    font-weight: var(--font-weight-medium);
+}
+.lines-tip p {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+    white-space: nowrap;
+}
+.lines-tip p > span:nth-child(2) {
+    color: var(--muted);
+}
+.lines-tip b {
+    padding-inline-start: 12px;
+    text-align: end;
+    font-weight: var(--font-weight-semibold);
+}
+
+/* The parts of a change. The bars start in the middle: to the right it brought more, to the left less. */
+.reasons {
+    margin-block-start: auto;
+    border-block-start: 1px solid var(--line);
+    padding: 6px var(--inset) 14px;
+}
+.reasons header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+    min-height: 38px;
+}
+.reasons h3 {
+    font-size: var(--text-sm);
+}
+.segmented:where(.panel *) button {
+    min-height: calc(var(--target) - 10px);
+    padding-inline: 9px;
+    font-size: var(--text-xs);
+}
+.reasons ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+    gap: 10px 18px;
+    padding-block-start: 4px;
+}
+.reasons li {
+    display: grid;
+    gap: 1px;
+    min-width: 0;
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+}
+.reasons li > span:first-child,
+.reasons small {
+    color: var(--muted);
+}
+.reasons small {
+    font-size: var(--text-xs);
+}
+.reasons li strong {
+    font-size: var(--text-md);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: -0.01em;
+}
+.reasons .share {
+    position: relative;
+    height: 4px;
+    margin-block: 4px;
+    border-radius: 2px;
+    background: var(--track);
+}
+.reasons .share i {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 50%;
+    min-inline-size: 2px;
+    border-radius: 2px;
+    background: var(--tone, var(--compare));
+}
+.reasons .share[data-falls] i {
+    inset-inline: auto 50%;
+}
+
+/* The shop right now. */
+.now {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 var(--inset) 8px;
+}
+.now dt {
+    color: var(--muted);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+}
+.now dd {
+    font-size: 20px;
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: -0.02em;
+}
+.map {
+    display: block;
+    width: 100%;
+    max-width: 440px;
+    height: 196px;
+    margin-inline: auto;
+    mask: radial-gradient(75% 75% at 50% 50%, #000 55%, transparent);
+}
+.map-land {
+    stroke: var(--land);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+}
+.map-mark {
+    fill: var(--ts-chart-1);
+}
+.map-mark circle:first-child {
+    opacity: 0.28;
+}
+.map-mark circle:last-child {
+    stroke: var(--surface);
+}
+
+/* Beside each other where the panel has a row of its own, as on a tablet. */
+@container (width >= 560px) {
+    .now-where:has(.map) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: center;
+    }
+}
+@container board (640px <= width < 940px) {
+    .widget:has(> .panel > .now) {
+        grid-column: 1 / -1;
+    }
+}
+
+/* The funnel as a list: each step's share under its name, a tick where the first earlier stretch stood. */
+.steps {
+    width: 100%;
+    border-collapse: collapse;
+    margin-block-end: 8px;
+    font-size: var(--text-sm);
+}
+.steps :is(th, td) {
+    text-align: end;
+    font-weight: var(--font-weight-normal);
+    white-space: nowrap;
+    padding-inline: 8px 0;
+}
+.steps :is(th, td):first-child {
+    width: 100%;
+    max-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-inline-start: var(--inset);
+    text-align: start;
+}
+.steps :is(th, td):last-child {
+    padding-inline-end: var(--inset);
+}
+.steps thead th {
+    color: var(--muted);
+    font-size: var(--text-xs);
+}
+.steps tbody tr {
+    position: relative;
+}
+.steps tbody :is(th, td) {
+    padding-block: 5px 18px;
+}
+.steps strong {
+    font-weight: var(--font-weight-semibold);
+}
+.steps small {
+    color: var(--muted);
+    font-size: var(--text-xs);
+}
+.steps .delta {
+    justify-content: flex-end;
+}
+.steps th > small {
+    position: absolute;
+    inset-inline-start: var(--inset);
+    inset-block-end: 0;
+}
+.step-track {
+    position: absolute;
+    inset-inline: calc(var(--inset) + 46px) var(--inset);
+    inset-block-end: 5px;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--track);
+}
+.step-track i {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    min-inline-size: 3px;
+    border-radius: 3px;
+    background: var(--ts-chart-1);
+}
+.step-track u {
+    position: absolute;
+    inset-block: -2px;
+    width: 2px;
+    background: var(--ink);
+    opacity: 0.45;
+}
+
+/* The statement: a table that gives up the earlier amounts before it gives up how they changed. */
+.statement {
+    margin-block: 0;
+    table-layout: fixed;
+}
+.statement :is(th, td):first-child {
+    width: 24%;
+    max-width: none;
+}
+.statement :is(th, td) {
+    height: 40px;
+    border-block-start: 1px solid var(--line);
+}
+.statement thead :is(th, td) {
+    height: 32px;
+    border-block-start: 0;
+}
+.statement .delta {
+    justify-content: flex-end;
+}
+.when-narrow {
+    display: none;
+}
+@container (width < 760px) {
+    .statement {
+        table-layout: auto;
+    }
+    .statement :is(th, td):not(:first-child, :last-child) {
+        padding-inline: 8px 0;
+    }
+    .statement :is(th, td):first-child {
+        padding-inline-end: 0;
+    }
+    .statement :is(th, td):last-child {
+        padding-inline-start: 8px;
+    }
+    .statement .before,
+    .when-wide {
+        display: none;
+    }
+    .when-narrow {
+        display: inline;
+    }
+}
+
+/* A stat beside more than one earlier stretch. */
+.stat-against {
+    display: grid;
+    gap: 2px;
+    font-size: var(--text-xs);
+    font-weight: var(--font-weight-normal);
+    letter-spacing: 0;
+}
+.stat-against li {
+    display: flex;
+    gap: 6px;
+}
+.stat-against li > span:first-child {
+    color: var(--muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    button.tile:not([aria-pressed='true']):hover {
+        border-color: var(--compare);
+    }
+}
+@media (width < 768px) {
+    .tiles {
+        gap: 8px;
+    }
+    .tile-body {
+        padding-block-start: 10px;
     }
 }

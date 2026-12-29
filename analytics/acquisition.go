@@ -210,6 +210,77 @@ func (c *ClickHouse) Sources(ctx context.Context, siteID uint32, currency string
 	return sources, nil
 }
 
+// TopChannel is a channel group beside what it brought in each earlier
+// period, in the order they were asked for.
+type TopChannel struct {
+	Source
+	Against []ChannelBefore `json:"against"`
+}
+
+// ChannelBefore is a channel group in an earlier period. Revenue is nil
+// where that period measured money differently: net sales never stand
+// against what buyers paid.
+type ChannelBefore struct {
+	Visits  uint64 `json:"visits"`
+	Orders  int64  `json:"orders"`
+	Revenue *int64 `json:"revenue"`
+}
+
+// Channels are all channel groups of a period, the ones that brought the
+// most money first.
+type Channels struct {
+	Period   Period       `json:"period"`
+	Currency string       `json:"currency"`
+	NetSales bool         `json:"netSales"`
+	Rows     []TopChannel `json:"rows"`
+}
+
+// maxChannels is above the number of channel groups there are, so a report
+// holds them all.
+const maxChannels = 50
+
+// Channels reads what each channel group brought in period and in each of
+// the periods in against.
+func (c *ClickHouse) Channels(ctx context.Context, siteID uint32, currency string, period Period, against []Period) (Channels, error) {
+	reports := make([]Sources, len(against)+1)
+	reads := make([]func(context.Context) error, len(reports))
+	for i, period := range append([]Period{period}, against...) {
+		reads[i] = func(ctx context.Context) error {
+			var err error
+			reports[i], err = c.Sources(ctx, siteID, currency, period, ByChannel, SourceFilter{}, maxChannels)
+			return err
+		}
+	}
+	if err := parallel(ctx, reads...); err != nil {
+		return Channels{}, err
+	}
+
+	now, earlier := reports[0], reports[1:]
+	channels := Channels{Period: period, Currency: currency, NetSales: now.NetSales, Rows: make([]TopChannel, len(now.Rows))}
+	for i, row := range now.Rows {
+		channels.Rows[i] = TopChannel{Source: row, Against: make([]ChannelBefore, len(earlier))}
+		for j, report := range earlier {
+			channels.Rows[i].Against[j] = report.before(row.Key, now.NetSales)
+		}
+	}
+	slices.SortStableFunc(channels.Rows, func(a, b TopChannel) int { return cmp.Compare(b.Revenue, a.Revenue) })
+
+	return channels, nil
+}
+
+func (s Sources) before(channel string, netSales bool) ChannelBefore {
+	var row Source
+	if index := slices.IndexFunc(s.Rows, func(r Source) bool { return r.Key == channel }); index >= 0 {
+		row = s.Rows[index]
+	}
+	before := ChannelBefore{Visits: row.Visits.Count, Orders: row.Orders}
+	if s.NetSales == netSales {
+		before.Revenue = &row.Revenue
+	}
+
+	return before
+}
+
 // ChannelRevenue is a period's money per day and channel group, from the
 // order ledger alone, measured like Sources. Orders no tracked visit
 // carried have no channel; under a filter they are left out.

@@ -3,7 +3,7 @@ import { moneyIn } from '@/lib/format';
 import type { Pulse, Sales } from './pulse';
 
 // Shopify's statement, top to bottom: what sold, what came off it, what stays, then what the buyers paid on top.
-const lines: { label: string; value: (s: Sales) => number; sign?: '−'; total?: true }[] = [
+export const salesLines: { label: string; value: (s: Sales) => number; sign?: '−'; total?: true }[] = [
     { label: 'Gross sales', value: (s) => s.gross },
     { label: 'Discounts', value: (s) => s.discounts, sign: '−' },
     { label: 'Returns', value: (s) => s.returns, sign: '−' },
@@ -43,7 +43,7 @@ export default function SalesBreakdown({ pulse, compare }: { pulse: Pulse; compa
                     </thead>
                 )}
                 <tbody>
-                    {lines.map(({ label, value, sign, total }) => (
+                    {salesLines.map(({ label, value, sign, total }) => (
                         <tr key={label} data-total={total}>
                             <th scope="row">{label}</th>
                             <td>{format(value(current), sign)}</td>

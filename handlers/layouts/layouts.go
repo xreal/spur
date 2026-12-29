@@ -31,7 +31,7 @@ type WidgetForm struct {
 func (w *WidgetForm) Rules() validation.Rules {
 	return validation.For(w,
 		rule.Field(&w.ID, rule.Required, rule.In(models.OverviewLayout.IDs()...)),
-		rule.Field(&w.Size, rule.Required, rule.In(models.Small, models.Medium, models.Large)),
+		rule.Field(&w.Size, rule.Required, rule.In(models.Sizes...)),
 	)
 }
 

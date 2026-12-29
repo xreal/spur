@@ -14,12 +14,18 @@ import (
 	"app/services"
 )
 
-const listLength = 5
+const listLength = 6
 
-// Show renders the Morning Pulse as the member arranged it. Each panel
+// maxComparisons keeps every figure readable: more earlier periods beside
+// it would only blur what changed.
+const maxComparisons = 2
+
+// Show renders the Morning Pulse as the member arranged it. Unless the link
+// names a period it is about today, held against yesterday and the same
+// weekday a week ago, both up to the same hour. Each panel
 // family loads in its own deferred request, so a slow or failing read never
 // holds up the others, and a hidden panel is never read at all. The pulse
-// also writes the heading, and stock, checkout and mobile vitals raise the
+// feeds most panels, and with checkout and mobile vitals raises the
 // notices, so those load whatever the board shows. The monitors come from
 // the app database with the page: whether the shop is reachable is the
 // first thing to know.
@@ -33,21 +39,33 @@ func Show(r *web.Request) *web.Response {
 	scope := admin.From(r)
 	site, period := scope.Site, scope.Period
 	clickhouse := services.From(r).Analytics
+	if !scope.Asked {
+		period = scope.LastDays(1)
+	}
+	against := comparisons(r, period)
+	earlier := make([]analytics.Period, len(against))
+	for i, comparison := range against {
+		earlier[i] = period.Against(comparison)
+	}
 
 	board, err := actions.ArrangeBoard(r, site.ID, scope.Member, models.OverviewBoard, models.OverviewLayout)
 	if err != nil {
 		return web.Fail(err)
 	}
 
+	if scope.Shared() {
+		board.Layout = board.Layout.Without("now")
+	}
+
 	props := inertia.Props{
-		"board":    board,
-		"monitors": []models.Monitor{},
-		"pulse": inertia.Defer(func(ctx context.Context) (analytics.Pulse, error) {
-			return clickhouse.Pulse(ctx, site.ID, site.Currency, period)
+		"board":       board,
+		"period":      period,
+		"against":     against,
+		"comparisons": offered(period),
+		"monitors":    []models.Monitor{},
+		"pulse": inertia.Defer(func(ctx context.Context) (analytics.Overview, error) {
+			return clickhouse.Overview(ctx, site.ID, site.Currency, period, against)
 		}, "pulse").Rescue(),
-		"stock": inertia.Defer(func(ctx context.Context) (analytics.Stock, error) {
-			return clickhouse.Stock(ctx, site.ID, period)
-		}, "products").Rescue(),
 		"checkout": inertia.Defer(func(ctx context.Context) (analytics.Checkout, error) {
 			return clickhouse.Checkout(ctx, site.ID, period, analytics.CheckoutFilter{})
 		}, "checkout").Rescue(),
@@ -68,9 +86,14 @@ func Show(r *web.Request) *web.Response {
 			return clickhouse.VitalsSummary(ctx, site.ID, period, analytics.VitalsFilter{Device: analytics.Mobile})
 		}, "vitals").Rescue()
 	}
+	if board.Layout.Shows("now") {
+		props["now"] = inertia.Defer(func(ctx context.Context) (analytics.Live, error) {
+			return clickhouse.Live(ctx, site.ID, site.Currency, scope.Now, listLength)
+		}, "now").Rescue()
+	}
 	if board.Layout.Shows("products") {
-		props["products"] = inertia.Defer(func(ctx context.Context) ([]analytics.ProductActivity, error) {
-			return clickhouse.TopProducts(ctx, site.ID, period, listLength)
+		props["products"] = inertia.Defer(func(ctx context.Context) ([]analytics.TopProduct, error) {
+			return clickhouse.TopProducts(ctx, site.ID, period, earlier, listLength)
 		}, "products").Rescue()
 	}
 	if board.Layout.Shows("searches") {
@@ -79,8 +102,8 @@ func Show(r *web.Request) *web.Response {
 		}, "searches").Rescue()
 	}
 	if board.Layout.Shows("channels") {
-		props["channels"] = inertia.Defer(func(ctx context.Context) (analytics.Sources, error) {
-			return clickhouse.Sources(ctx, site.ID, site.Currency, period, analytics.ByChannel, analytics.SourceFilter{}, listLength)
+		props["channels"] = inertia.Defer(func(ctx context.Context) (analytics.Channels, error) {
+			return clickhouse.Channels(ctx, site.ID, site.Currency, period, earlier)
 		}, "channels").Rescue()
 	}
 

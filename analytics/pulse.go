@@ -161,22 +161,11 @@ func (c *ClickHouse) Pulse(ctx context.Context, siteID uint32, currency string, 
 // one starts, so their days can share one map.
 func (c *ClickHouse) revenueByDay(ctx context.Context, siteID uint32, currency string, period, previous Period) (map[date.Date]Totals, error) {
 	var rows []struct {
-		Day        time.Time `ch:"day"`
-		Gross      int64     `ch:"gross"`
-		Refunds    int64     `ch:"refunds"`
-		Orders     int64     `ch:"orders"`
-		Net        int64     `ch:"net"`
-		Discounts  int64     `ch:"discounts"`
-		Returns    int64     `ch:"returns"`
-		Shipping   int64     `ch:"shipping"`
-		Tax        int64     `ch:"tax"`
-		Unitemized int64     `ch:"unitemized"`
+		Day time.Time `ch:"day"`
+		ledgerSums
 	}
 	err := c.conn.Select(ctx, &rows, `
-		SELECT
-			toDate(hour, ?) AS day, sum(gross_cents) AS gross, -sum(refund_cents) AS refunds, sum(orders) AS orders,
-			sum(net_cents) AS net, sum(discount_cents) AS discounts, -sum(returns_cents) AS returns,
-			sum(shipping_cents) AS shipping, sum(tax_cents) AS tax, sum(unitemized) AS unitemized
+		SELECT toDate(hour, ?) AS day, `+sumLedger+`
 		FROM revenue_hourly
 		WHERE site_id = ? AND currency = ? AND (hour >= ? AND hour < ? OR hour >= ? AND hour < ?)
 		GROUP BY day`, period.timezone(), siteID, currency, previous.start(), previous.end(), period.start(), period.end())
@@ -186,25 +175,48 @@ func (c *ClickHouse) revenueByDay(ctx context.Context, siteID uint32, currency s
 
 	daily := make(map[date.Date]Totals, 2*period.Days())
 	for _, row := range rows {
-		totals := Totals{Gross: row.Gross, Refunds: row.Refunds, Revenue: row.Gross - row.Refunds, Orders: row.Orders}
-		if row.Unitemized == 0 {
-			totals.Sales = &Sales{
-				Gross:     row.Net + row.Returns + row.Discounts,
-				Discounts: row.Discounts,
-				Returns:   row.Returns,
-				Net:       row.Net,
-				Shipping:  row.Shipping,
-				Tax:       row.Tax,
-			}
-		}
-		daily[date.Of(row.Day)] = totals
+		daily[date.Of(row.Day)] = row.totals()
 	}
 
 	return daily, nil
 }
 
+// ledgerSums are the sums of revenue_hourly that sumLedger selects.
+type ledgerSums struct {
+	Gross      int64 `ch:"gross"`
+	Refunds    int64 `ch:"refunds"`
+	Orders     int64 `ch:"orders"`
+	Net        int64 `ch:"net"`
+	Discounts  int64 `ch:"discounts"`
+	Returns    int64 `ch:"returns"`
+	Shipping   int64 `ch:"shipping"`
+	Tax        int64 `ch:"tax"`
+	Unitemized int64 `ch:"unitemized"`
+}
+
+const sumLedger = `sum(gross_cents) AS gross, -sum(refund_cents) AS refunds, sum(orders) AS orders,
+			sum(net_cents) AS net, sum(discount_cents) AS discounts, -sum(returns_cents) AS returns,
+			sum(shipping_cents) AS shipping, sum(tax_cents) AS tax, sum(unitemized) AS unitemized`
+
+func (s ledgerSums) totals() Totals {
+	totals := Totals{Gross: s.Gross, Refunds: s.Refunds, Revenue: s.Gross - s.Refunds, Orders: s.Orders}
+	if s.Unitemized == 0 {
+		totals.Sales = &Sales{
+			Gross:     s.Net + s.Returns + s.Discounts,
+			Discounts: s.Discounts,
+			Returns:   s.Returns,
+			Net:       s.Net,
+			Shipping:  s.Shipping,
+			Tax:       s.Tax,
+		}
+	}
+
+	return totals
+}
+
 type audience struct {
-	Visitors, Converted uint64
+	Visitors  uint64 `json:"visitors"`
+	Converted uint64 `json:"converted"`
 }
 
 // audienceByDayAndTotal reads both per-day and period-merged visitor counts in

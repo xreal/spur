@@ -62,6 +62,7 @@ export default function MetricsPanel<K extends string>({ label, metrics, trends,
                                     previous={m.previous}
                                     inverse={m.inverse}
                                     points={m.points}
+                                    write={m.format}
                                 />
                             )}
                         </button>

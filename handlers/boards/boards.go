@@ -88,13 +88,15 @@ type shownWidget struct {
 }
 
 // pickers is what the widget editor offers: the catalog's metrics, the
-// site's own events with their prop keys, and the unit of each event's
-// value.
+// site's own events with their prop keys, the unit of each event's value,
+// and the narrowest size of each chart.
 type pickers struct {
 	Metrics  []catalog.Metric        `json:"metrics"`
 	Events   []analytics.CustomEvent `json:"events"`
 	Units    map[string]catalog.Unit `json:"units"`
 	Measures []catalog.Unit          `json:"measures"`
+	// Least is the narrowest size of each chart.
+	Least map[models.Chart]models.Size `json:"least"`
 }
 
 // Show renders a board. Each widget the catalog can read loads in its own
@@ -116,10 +118,12 @@ func Show(r *web.Request) *web.Response {
 		"board": &shown,
 		"editor": inertia.Optional(func(ctx context.Context) (pickers, error) {
 			found, err := services.From(ctx).Analytics.CustomEvents(ctx, scope.Site.ID, scope.LastDays(pickerDays))
-			return pickers{Metrics: catalog.Metrics(), Events: found, Units: units, Measures: catalog.Measures()}, err
+			return pickers{Metrics: catalog.Metrics(), Events: found, Units: units, Measures: catalog.Measures(), Least: models.LeastSizes}, err
 		}),
 	}
 	for _, widget := range board.Layout.V.Widgets {
+		widget.Least = models.LeastSizes[widget.Chart]
+		widget.Size = widget.Size.AtLeast(widget.Least)
 		measured := measuredIn(widget, units)
 		available := measured.Check() == nil
 		shown.Widgets = append(shown.Widgets, shownWidget{Widget: widget, Available: available})

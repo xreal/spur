@@ -2,6 +2,7 @@ package analytics
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"go.laravel.com/date"
@@ -18,11 +19,47 @@ type ProductActivity struct {
 	Unavailable uint64 `ch:"unavailable" json:"unavailable"`
 }
 
-// TopProducts returns a site's most viewed products, at most limit.
-func (c *ClickHouse) TopProducts(ctx context.Context, siteID uint32, period Period, limit int) ([]ProductActivity, error) {
-	page, err := c.listProducts(ctx, siteID, period, ProductFilter{PerPage: limit}, false)
+// TopProduct is one of a site's best sellers and what shoppers did with it
+// in each earlier period, in the order they were asked for.
+type TopProduct struct {
+	ProductActivity
+	Against []ProductTotals `json:"against"`
+}
 
-	return page.Products, err
+// TopProducts returns a site's best sellers, at most limit, beside each of
+// the periods in against. Products that sold as often rank by their views,
+// so a shop without a sale yet still sees what its visitors look at.
+func (c *ClickHouse) TopProducts(ctx context.Context, siteID uint32, period Period, against []Period, limit int) ([]TopProduct, error) {
+	page, err := c.listProducts(ctx, siteID, period, ProductFilter{Sort: ByUnits, PerPage: limit}, false)
+	if err != nil {
+		return nil, err
+	}
+
+	top, skus := make([]TopProduct, len(page.Products)), make([]string, len(page.Products))
+	for i, product := range page.Products {
+		top[i], skus[i] = TopProduct{ProductActivity: product, Against: make([]ProductTotals, len(against))}, product.SKU
+	}
+	if len(top) == 0 {
+		return top, nil
+	}
+
+	reads := make([]func(context.Context) error, len(against))
+	for i, earlier := range against {
+		reads[i] = func(ctx context.Context) error {
+			var rows []ProductActivity
+			err := c.conn.Select(ctx, &rows, `
+				SELECT sku, sum(views) AS views, sum(add_to_carts) AS carts, sum(units) AS units, sum(out_of_stock_views) AS unavailable
+				FROM product_hourly
+				WHERE site_id = ? AND sku IN (?) AND hour >= ? AND hour < ?
+				GROUP BY sku`, siteID, skus, earlier.start(), earlier.end())
+			for _, row := range rows {
+				top[slices.Index(skus, row.SKU)].Against[i] = ProductTotals{row.Views, row.Carts, row.Units, row.Unavailable}
+			}
+			return err
+		}
+	}
+
+	return top, parallel(ctx, reads...)
 }
 
 // ProductSort names what a product list ranks by.
@@ -97,6 +134,10 @@ func (c *ClickHouse) listProducts(ctx context.Context, siteID uint32, period Per
 	if filter.Ascending {
 		direction = " ASC"
 	}
+	tie := ""
+	if !withCount {
+		tie = ", views DESC"
+	}
 	having := "views > 0 OR carts > 0 OR units != 0"
 	if filter.OutOfStock {
 		having = "unavailable > 0"
@@ -114,7 +155,7 @@ func (c *ClickHouse) listProducts(ctx context.Context, siteID uint32, period Per
 		GROUP BY sku
 		HAVING ` + having
 	orderLimit := `
-		ORDER BY ` + sortColumns[filter.Sort] + direction + `, sku
+		ORDER BY ` + sortColumns[filter.Sort] + direction + tie + `, sku
 		LIMIT ? OFFSET ?`
 	pageArgs := append(args, filter.PerPage, (filter.Page-1)*filter.PerPage)
 

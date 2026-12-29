@@ -1,7 +1,14 @@
-export type Size = 's' | 'm' | 'l';
+/** The part of a wide board's row a widget takes: a quarter, a third, half, two thirds, or all of it. */
+export type Size = 'q' | 's' | 'm' | 't' | 'l';
 
 /** Where a widget sits on its board: what every widget has, whatever it shows. */
-export type Placed = { id: string; size: Size; hidden: boolean };
+export type Placed = {
+    id: string;
+    size: Size;
+    /** The narrowest size that keeps names readable and figures whole. The server decides it. */
+    least: Size;
+    hidden: boolean;
+};
 
 /** One of the overview's built-in panels. */
 export type PanelWidget = Placed & { type: 'panel' };
@@ -47,10 +54,36 @@ export type Board = {
 };
 
 export const sizes: { value: Size; label: string; name: string }[] = [
-    { value: 's', label: 'S', name: 'Small' },
-    { value: 'm', label: 'M', name: 'Medium' },
-    { value: 'l', label: 'L', name: 'Large' },
+    { value: 'q', label: '¼', name: 'A quarter' },
+    { value: 's', label: '⅓', name: 'A third' },
+    { value: 'm', label: '½', name: 'Half' },
+    { value: 't', label: '⅔', name: 'Two thirds' },
+    { value: 'l', label: 'Full', name: 'Full width' },
 ];
+
+const rank = (size: Size) => sizes.findIndex((s) => s.value === size);
+
+export const atLeast = (size: Size, least: Size) => (rank(size) < rank(least) ? least : size);
+
+/** The sizes a widget can take: none that would cut its figures. */
+export const sizesFrom = (least: Size) => sizes.slice(rank(least));
+
+const columns: Record<Size, number> = { q: 3, s: 4, m: 6, t: 8, l: 12 };
+
+/** The last widget of the wide board's row that holds the one named, or of the first row without it. */
+export function endOfRow(widgets: Placed[], id: string) {
+    let used = 0;
+    let found = false;
+    for (const [i, widget] of widgets.entries()) {
+        if (used + columns[widget.size] > 12) {
+            if (found) return widgets[i - 1].id;
+            used = 0;
+        }
+        used += columns[widget.size];
+        found ||= widget.id === id;
+    }
+    return found ? widgets.at(-1)!.id : undefined;
+}
 
 export const sourceNames: Record<Board['source'], string> = {
     member: 'Your layout',

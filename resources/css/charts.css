@@ -1,11 +1,18 @@
-/* Bar list: the bar sits behind the name; figures stay right-aligned in their own columns. */
+/* Bar list: a row's share runs behind its name and figures, which stay right-aligned in their own columns. */
 
 .bar-list {
     width: 100%;
     border-collapse: separate;
-    border-spacing: 0 4px;
-    padding: 6px var(--inset) 10px;
+    border-spacing: 0 3px;
+    padding: 0 calc(var(--inset) - 8px) 10px;
     font-size: var(--text-sm);
+}
+.bar-list tbody tr {
+    position: relative;
+    isolation: isolate;
+}
+.bar-list :is(th, td):last-child {
+    padding-inline-end: 8px;
 }
 .bar-list th,
 .bar-list td {
@@ -17,14 +24,20 @@
 .bar-list thead th {
     color: var(--muted);
     font-size: var(--text-xs);
-    padding-block: 6px 0;
+    padding-block: 0;
 }
 /* max-width: 0 lets the name column take what the figures leave instead of widening the table past its panel. */
 .bar-list :is(thead, tbody) th:first-child {
     text-align: start;
     width: 100%;
     max-width: 0;
+    padding-inline: 8px 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.bar-list tbody th:first-child {
     padding-inline: 0;
+    overflow: visible;
 }
 .bar-list td {
     color: var(--muted);
@@ -34,24 +47,25 @@
     font-weight: var(--font-weight-medium);
 }
 .bar-cell {
-    position: relative;
     display: flex;
     align-items: center;
     width: 100%;
-    min-height: 30px;
+    min-height: 32px;
     border-radius: var(--radius-sm);
     text-align: start;
 }
 .bar-cell .bar {
     position: absolute;
+    z-index: -1;
     inset-block: 0;
     inset-inline-start: 0;
     min-inline-size: 4px;
     border-radius: inherit;
-    background: var(--track);
+    background: var(--bar-fill);
 }
 .bar-label {
-    position: relative;
+    display: flex;
+    align-items: center;
     min-width: 0;
     padding-inline: 8px;
     overflow: clip;
@@ -76,9 +90,27 @@
     }
 }
 @container (width < 400px) {
+    .bar-list :is(th, td) {
+        padding-inline-start: 8px;
+    }
+    .bar-list tbody th:first-child {
+        padding-inline-start: 0;
+    }
     .bar-list [data-needs='half'],
     .bar-list td .delta:not(:only-child) {
         display: none;
+    }
+}
+@container (width < 350px) {
+    .bar-list :is(th, td):not(:first-child) {
+        padding-inline-start: 6px;
+    }
+    .bar-list [data-needs='third'] {
+        display: none;
+    }
+    /* Whatever ends the row now keeps its distance to the edge. */
+    .bar-list :is(th, td):has(+ [data-needs='third']:last-child) {
+        padding-inline-end: 8px;
     }
 }
 .code {
@@ -121,7 +153,12 @@ img.source-icon {
 }
 @media (hover: hover) and (pointer: fine) {
     button.bar-cell:hover .bar {
-        background: var(--pressed);
+        background: var(--selected);
+    }
+    button.bar-cell:hover .bar-label {
+        text-decoration: underline;
+        text-decoration-color: var(--compare);
+        text-underline-offset: 3px;
     }
     button.bar-cell .bar {
         transition: background-color var(--quick) var(--ease-out);
@@ -457,7 +494,7 @@ img.source-icon {
 .heatmap tbody td {
     height: 18px;
     border-radius: 3px;
-    background: color-mix(in oklch, var(--ts-chart-1) var(--level), var(--track));
+    background: color-mix(in oklab, var(--ts-chart-1) var(--level), var(--track));
 }
 .heatmap td[data-peak='true'] {
     box-shadow:
@@ -500,7 +537,7 @@ img.source-icon {
     text-align: center;
     border-radius: var(--radius-xs);
     color: var(--ink);
-    background: color-mix(in oklch, var(--ts-chart-1) var(--level), var(--track));
+    background: color-mix(in oklab, var(--ts-chart-1) var(--level), var(--track));
 }
 .cohort td[data-strong='true'] {
     color: light-dark(#fff, #120f24);

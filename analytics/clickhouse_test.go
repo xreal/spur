@@ -291,22 +291,29 @@ func TestSearchTextNeedsTwoSessionsADay(t *testing.T) {
 	equal(t, "searches without results", searches, []analytics.ZeroResultSearch{{Query: "sofa bed", Searches: 2}})
 }
 
-func TestTopProductsRankByViews(t *testing.T) {
+func TestTopProductsRankByUnitsThenViewsBesideEarlierPeriods(t *testing.T) {
 	clickhouse, conn := open(t)
 	track(t, conn,
 		event{site: 7, day: monday, name: "product_view", session: 1, sku: "MUG", stock: 2},
 		event{site: 7, day: tuesday, name: "product_view", session: 2, sku: "MUG", stock: 1},
 		event{site: 7, day: tuesday, name: "add_to_cart", session: 2, sku: "MUG"},
 		event{site: 7, day: monday, name: "product_view", session: 1, sku: "CUP"},
+		event{site: 7, day: tuesday, name: "purchase", session: 2, sku: "BOWL", quantity: 3},
+		event{site: 7, day: monday.AddDays(-1), name: "product_view", session: 1, sku: "CUP"},
+		event{site: 7, day: monday.AddDays(-1), name: "product_view", session: 1, sku: "GONE"},
+		event{site: 7, day: monday.AddDays(-28), name: "purchase", session: 1, sku: "BOWL", quantity: 2},
 		event{site: 8, day: monday, name: "product_view", session: 3, sku: "TEAPOT"},
+		event{site: 8, day: monday.AddDays(-1), name: "product_view", session: 3, sku: "MUG"},
 	)
 
-	products, err := clickhouse.TopProducts(t.Context(), 7, week, 5)
+	against := []analytics.Period{week.Against(analytics.PeriodBefore), week.Against(analytics.MonthBefore)}
+	products, err := clickhouse.TopProducts(t.Context(), 7, week, against, 5)
 	must(t, err)
 
-	equal(t, "products", products, []analytics.ProductActivity{
-		{SKU: "MUG", Views: 2, Carts: 1, Unavailable: 1},
-		{SKU: "CUP", Views: 1},
+	equal(t, "products", products, []analytics.TopProduct{
+		{ProductActivity: analytics.ProductActivity{SKU: "BOWL", Units: 3}, Against: []analytics.ProductTotals{{}, {Units: 2}}},
+		{ProductActivity: analytics.ProductActivity{SKU: "MUG", Views: 2, Carts: 1, Unavailable: 1}, Against: []analytics.ProductTotals{{}, {}}},
+		{ProductActivity: analytics.ProductActivity{SKU: "CUP", Views: 1}, Against: []analytics.ProductTotals{{Views: 1}, {}}},
 	})
 }
 
@@ -329,14 +336,14 @@ func TestDaysStartAtMidnightInTheSitesZone(t *testing.T) {
 	tuesdayInBerlin := analytics.Period{From: tuesday, To: tuesday}.AsOf(tuesday.In(berlin).AddDate(0, 0, 7))
 	pulse, err := clickhouse.Pulse(ctx, 7, "EUR", tuesdayInBerlin)
 	must(t, err)
-	products, err := clickhouse.TopProducts(ctx, 7, tuesdayInBerlin, 5)
+	products, err := clickhouse.TopProducts(ctx, 7, tuesdayInBerlin, nil, 5)
 	must(t, err)
 	searches, err := clickhouse.ZeroResultSearches(ctx, 7, tuesdayInBerlin, 5)
 	must(t, err)
 
 	equal(t, "tuesday in Berlin", pulse.Days[0].Current, analytics.Totals{Gross: 500, Revenue: 500, Orders: 1, Visitors: 2})
 	equal(t, "monday in Berlin", pulse.Previous, analytics.Totals{Sales: &analytics.Sales{}})
-	equal(t, "products", products, []analytics.ProductActivity{{SKU: "MUG", Views: 1}})
+	equal(t, "products", products, []analytics.TopProduct{{ProductActivity: analytics.ProductActivity{SKU: "MUG", Views: 1}, Against: []analytics.ProductTotals{}}})
 	equal(t, "searches", searches, []analytics.ZeroResultSearch{{Query: "sofa bed", Searches: 2}})
 
 	inUTC, err := clickhouse.Pulse(ctx, 7, "EUR", analytics.Period{From: tuesday, To: tuesday})

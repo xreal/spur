@@ -51,7 +51,7 @@ const catalog = [
 ];
 
 // Product volume relative to Forma Studio; Atelier Oslo sells a different mix, so its scale varies per product.
-const sizes: Record<string, number> = { 'Forma Studio': 1, 'Nordhaus Home': 52 };
+const sizes: Record<string, number> = { 'Forma Studio': 1, 'Nordhaus Home': 800 };
 
 export type Product = (typeof catalog)[number] & { daily: Totals[]; previous: Totals[] };
 
@@ -82,13 +82,21 @@ function distribute(amount: number, offset: number) {
     });
 }
 
-export function demoProducts(period: Period, shop: string): Product[] {
+const partOf = (day: Totals, part: number): Totals => ({
+    views: Math.round(day.views * part),
+    carts: Math.round(day.carts * part),
+    units: Math.round(day.units * part),
+    unavailable: Math.round(day.unavailable * part),
+});
+
+/** Part is how much of the period's last day is over; the same part counts of the period before. */
+export function demoProducts(period: Period, shop: string, part = 1): Product[] {
     const length = lengthOf(period);
     const end = lengthOf({ from: period.to, to: yesterday }) - 1;
     return catalog.map((item, index) => {
         const shopScale = sizes[shop] ?? 0.48 + index * 0.12;
         function month(ago: number) {
-            const scale = shopScale * (ago === 0 ? 1 : 0.89);
+            const scale = shopScale * (ago === 0 ? 1 : 0.89 + 0.05 * (((index * 3 + ago * 2) % 5) - 2));
             const offset = (index > 2 ? index : 0) + ago * 7;
             const views = distribute(item.views * scale, offset);
             const carts = distribute(item.carts * scale * (ago ? 0.96 : 1), index + ago * 5);
@@ -104,9 +112,11 @@ export function demoProducts(period: Period, shop: string): Product[] {
         const months = new Map<number, Totals[]>();
         const days = Array.from({ length: length * 2 }, (_, i) => {
             const age = end + length * 2 - 1 - i;
-            const n = Math.floor(age / 30);
+            const n = Math.max(0, Math.floor(age / 30));
             if (!months.has(n)) months.set(n, month(n));
-            return months.get(n)![29 - (age % 30)];
+            // The running day has no place in the reference month and borrows an ordinary one.
+            const day = months.get(n)![age < 0 ? 19 : 29 - (age % 30)];
+            return part < 1 && (i + 1) % length === 0 ? partOf(day, part) : day;
         });
         const daily = days.slice(length);
         return { ...item, ...total(daily), daily, previous: days.slice(0, length) };
