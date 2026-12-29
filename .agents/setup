@@ -47,10 +47,24 @@ go version
 printf 'Caching Go modules\n'
 time go mod download
 
+# Some sandbox images ship ~/.npm owned by root, and npm ci then fails with EACCES.
+npm_cache=$(npm config get cache)
+if [[ -e "$npm_cache" && ! -w "$npm_cache" ]]; then
+    npm config set cache "$HOME/.cache/npm"
+fi
+
 printf 'Preparing npm dependencies (Node %s)\n' "$(node --version)"
 time install_npm_dependencies .
 time install_npm_dependencies tracker
 
 printf 'Preparing Playwright Chromium\n'
+# Ogentic ships a local Chromium, while Playwright's download there is a stand-in for a cloud
+# browser that ignores launch flags, so spur.js takes it for a bot. Other revisions still download.
+for browser in /opt/browsers/*/; do
+    [[ -f "${browser}INSTALLATION_COMPLETE" ]] || continue
+    linked="$HOME/.cache/ms-playwright/$(basename -- "$browser")"
+    mkdir -p -- "$HOME/.cache/ms-playwright"
+    [[ -e "$linked" ]] || ln -sfn -- "${browser%/}" "$linked"
+done
 time node_modules/.bin/playwright install --only-shell chromium
 time tracker/node_modules/.bin/playwright install --only-shell chromium

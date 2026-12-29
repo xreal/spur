@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# What the app needs beyond .agents/setup: .env, both databases, a sign-in and warm builds.
+# Expects ClickHouse on 127.0.0.1:9000 and is safe to repeat.
+set -euo pipefail
+
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+export PATH="$HOME/.local/bin:$PATH"
+
+[[ -f .env ]] || cp .env.example .env
+grep -q '^APP_KEY=.' .env || go run . key:generate
+
+go run . migrate
+go run . clickhouse:migrate
+
+if [[ $(sqlite3 storage/database.sqlite "select count(*) from users") == 0 ]]; then
+    go run . db:seed # test@example.com / password
+fi
+
+npm run build
+go build ./...
+go run github.com/air-verse/air@v1.68.0 -v

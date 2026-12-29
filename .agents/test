@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# The checks of .github/workflows/release.yml, plus the tracker's browser tests.
+set -euo pipefail
+
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+export PATH="$HOME/.local/bin:$PATH"
+export DATABASE_URL=sqlite:storage/database.sqlite
+export SPUR_TEST_CLICKHOUSE_URL=clickhouse://default:local@127.0.0.1:9000/default
+
+go vet ./...
+go test ./...
+npm run types:check
+npm run check
+npm run build
+
+cd tracker
+bundle=$(cat dist/* | sha256sum)
+npm run build
+if [[ $(cat dist/* | sha256sum) != "$bundle" ]]; then
+    printf 'tracker/dist was out of date; it is rebuilt now and belongs into the change.\n' >&2
+    exit 1
+fi
+npm run size
+npm test

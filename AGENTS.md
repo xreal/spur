@@ -113,3 +113,13 @@ Test meaningful invariants, not boilerplate:
 - **Analytics math:** End-to-end ClickHouse tests verifying Materialized View totals, funnel conversion rates, and **net revenue = gross purchases − refunds** (idempotent on duplicate webhook deliveries!).
 - **Privacy:** Explicit tests proving raw IPs never appear in persisted rows or logs, and that daily salt rotation changes session hashes.
 - **Tracker:** Automated bundle size check failing CI if `spur.js` exceeds `5 KB` gzipped, plus Playwright/browser verification of Tier 1/Tier 2 consent transitions, `data-spur-*` auto-tracking, and `sendBeacon` batching.
+
+### Running it in a session
+
+`agentic.yaml` runs `.agents/setup` (toolchain, also for Amp), then `.agents/prepare-app` (`.env`, databases, seed). ClickHouse runs as a service on `127.0.0.1:9000`.
+
+- **Shell:** Go lives in `~/.local/bin`; if `go` is not found, run `export PATH="$HOME/.local/bin:$PATH"`.
+- **All checks:** `.agents/test`. **Lint and types:** `go vet ./...`, `npm run check`, `npm run types:check`.
+- **One Go test:** `DATABASE_URL=sqlite:storage/database.sqlite go test ./tests/feature -run TestName`. ClickHouse tests skip silently without `SPUR_TEST_CLICKHOUSE_URL=clickhouse://default:local@127.0.0.1:9000/default`.
+- **One tracker test:** `cd tracker && npx playwright test tests/consent.spec.ts`. If nearly all fail with no beacons received, Chromium is the cloud stand-in: remove `~/.cache/ms-playwright` and run `.agents/setup` again.
+- **Preview:** `/demo` has sample data without signing in; `/login` takes `test@example.com` / `password` and opens an empty shop. Assets are rebuilt on save, so reload the page. The collector is not part of it: `go run ./cmd/spur-ingest`.
