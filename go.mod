@@ -13,7 +13,7 @@ require (
 	github.com/klauspost/compress v1.21.0
 	github.com/maxmind/mmdbwriter v1.2.0
 	github.com/oschwald/maxminddb-golang/v2 v2.10.1
-	go.laravel.com v0.5.0
+	go.laravel.com v0.7.0
 	modernc.org/sqlite v1.64.0
 	rsc.io/qr v0.2.0
 )
@@ -25,7 +25,6 @@ require (
 	github.com/dmarkham/enumer v1.7.2 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.17 // indirect
-	github.com/gertd/go-pluralize v0.2.1 // indirect
 	github.com/go-faster/city v1.0.1 // indirect
 	github.com/go-faster/errors v0.8.0 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
@@ -47,6 +46,7 @@ require (
 	github.com/rs/cors v1.11.1 // indirect
 	github.com/segmentio/asm v1.2.1 // indirect
 	github.com/shopspring/decimal v1.6.0 // indirect
+	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
 	go.opentelemetry.io/otel v1.48.0 // indirect
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace v1.48.0 // indirect

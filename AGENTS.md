@@ -6,6 +6,11 @@ Product vision, feature scope and scale targets live in `IDEA.md`, which stays o
 
 ---
 
+## Skills
+
+- [ai-sdk](https://github.com/laravel/go/blob/v0.7.0/.agents/skills/ai-sdk/SKILL.md) — Use when working with Laravel Go’s AI SDK.
+- [upgrading-laravel-go](https://github.com/laravel/go/blob/v0.7.0/.agents/skills/upgrading-laravel-go/SKILL.md) — Use when upgrading `go.laravel.com`.
+
 ## Stack & Repository Map
 
 Everything on the backend is **Go** so domain contracts and binary codecs are shared, while the hot ingestion path stays completely isolated from web-framework overhead.

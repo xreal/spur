@@ -1,5 +1,5 @@
-// Package attempts throttles the forms that guess at a secret: passwords,
-// reset links and two-factor codes. Each attempt is counted before the
+// Package attempts throttles the forms that guess at a secret: reset links
+// and two-factor codes. Each attempt is counted before the
 // secret is checked so concurrent requests cannot race past the limit, and
 // a valid answer clears the count; the wait shows on the form's field
 // instead of an error page that would lose what they typed.

@@ -3,7 +3,6 @@ package api
 import (
 	"time"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/middleware"
@@ -32,9 +31,6 @@ func User(r *web.Request) (*models.User, error) {
 	}
 
 	key, err := model.Query[models.APIKey]().WhereEq("token_hash", models.HashAPIToken(token)).First(r)
-	if db.IsNotFound(err) {
-		return nil, nil
-	}
 	if err != nil {
 		return nil, err
 	}
@@ -49,7 +45,7 @@ func User(r *web.Request) (*models.User, error) {
 
 	user, err := model.Find[models.User](r, key.UserID)
 
-	return auth.Found(&user, err)
+	return &user, err
 }
 
 func touch(r *web.Request, key *models.APIKey, now time.Time) error {

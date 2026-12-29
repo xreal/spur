@@ -95,7 +95,7 @@ func TestWrongPasswordsAreThrottled(t *testing.T) {
 					AssertInvalidMessage("email", "do not match").AssertGuest()
 			}
 			client.WithIP(tc.limited).Post("/login", credentials(user, "password")).
-				AssertInvalidMessage("email", "Too many attempts").AssertGuest()
+				AssertInvalidMessage("email", "Too many login attempts").AssertGuest()
 			client.WithIP(tc.allowed).Post("/login", credentials(user, "password")).AssertAuthenticatedAs(&user)
 		})
 	}

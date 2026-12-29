@@ -116,7 +116,10 @@ func register(app *laravel.Registrar) error {
 	// Empty trusts no proxy, so nobody can claim another IP address with
 	// X-Forwarded-For. Behind Caddy in Docker it lists the Docker network.
 	proxies := env.List("TRUSTED_PROXIES")
-	app.Middleware(func(m *laravel.Middleware) { m.Proxies = proxies })
+	app.Middleware(func(m *laravel.Middleware) {
+		m.TrustedProxies = proxies
+		m.TrustedHeaders = []string{"X-Forwarded-For", "X-Forwarded-Proto"}
+	})
 
 	app.Services(commands.Settings{
 		ClickHouseURL: env.String("CLICKHOUSE_URL", analytics.LocalURL),

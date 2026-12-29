@@ -107,14 +107,20 @@ func (f *confirmation) Rules() validation.Rules {
 	return validation.For(f, rule.Field(&f.Password, rule.Required, auth.CurrentPassword))
 }
 
-// SignOutOtherDevices stores the same password hashed afresh, which ends
-// every session and remembered login but this one.
+type signOutOtherDevices struct {
+	Password string `json:"password"`
+}
+
+func (f *signOutOtherDevices) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Password, rule.Required))
+}
+
 func SignOutOtherDevices(r *web.Request) *web.Response {
-	form, err := r.Validate[confirmation]()
+	form, err := r.Validate[signOutOtherDevices]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := auth.UpdatePassword(r, form.Password); err != nil {
+	if err := auth.LogoutOtherDevices(r, form.Password); err != nil {
 		return web.Fail(err)
 	}
 
