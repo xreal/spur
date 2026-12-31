@@ -30,6 +30,7 @@ var footprints = []struct {
 	{"016", "cart_state", ""},
 	{"017", "custom_event_props_hourly", ""},
 	{"018", "dataset_values", ""},
+	{"019", "server_minutes", ""},
 }
 
 // schemaVersion is the newest migration whose footprint the database

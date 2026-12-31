@@ -1,0 +1,99 @@
+/// What the agent sends, as JSON. Shares of time are basis points, 10000 for
+/// all of it; sizes are bytes; times are milliseconds. A group the kernel
+/// doesn't offer is left out, so unknown never reads as zero.
+namespace agent
+
+/// `now` and each window's `end` come from the same monotonic clock, so the
+/// receiver dates windows by their age and a wrong wall clock here does no
+/// harm. `clock` is that wall clock, for telling how wrong it is.
+@derive(std.Json)
+pub struct Report {
+    v: u64,
+    agent: str,
+    epoch: str,
+    now: u64,
+    clock: i64,
+    windows: Vec<Window>,
+}
+
+/// One stretch of about a minute. `epoch` and `seq` together name it, so a
+/// window sent twice is stored once.
+@derive(std.Json)
+pub struct Window {
+    @std.Json(rename_all: "camelCase") seq: u64,
+    end: u64,
+    duration: u64,
+    samples: u64,
+    uptime: u64,
+    @std.Json(omit_empty: true) reboot_required: Option<bool>,
+    cpu: CpuUse,
+    memory: MemoryUse,
+    @std.Json(omit_empty: true) pressure: Option<Pressure>,
+    @std.Json(omit_empty: true) disk: Option<DiskUse>,
+    @std.Json(omit_empty: true) network: Option<NetworkUse>,
+    filesystems: Vec<Filesystem>,
+    @std.Json(omit_empty: true) containers: Option<Vec<ContainerUse>>,
+    @std.Json(omit_empty: true) failed_services: Option<Vec<str>>,
+}
+
+/// A share of time: over the whole window, and in its worst sample.
+@derive(std.Json, Copy, Eq, Show)
+pub struct Level { avg: u64, max: u64 }
+
+/// Bytes moved in the window, and the fastest sample's bytes a second.
+@derive(std.Json, Copy, Eq, Show)
+pub struct Flow { bytes: u64, peak: u64 }
+
+/// `load` is the 1-minute load average times 100.
+@derive(std.Json, Copy)
+pub struct CpuUse { cores: u64, load: u64, busy: Level, iowait: Level, steal: Level }
+
+@derive(std.Json, Copy)
+pub struct MemoryUse {
+    @std.Json(rename_all: "camelCase") total: u64,
+    available_avg: u64,
+    available_min: u64,
+    swap_total: u64,
+    swap_used: u64,
+    swapped_in: u64,
+    swapped_out: u64,
+    oom_kills: u64,
+}
+
+@derive(std.Json, Copy)
+pub struct Pressure {
+    @std.Json(rename_all: "camelCase") cpu: Level,
+    memory: Level,
+    memory_full: Level,
+    io: Level,
+    io_full: Level,
+}
+
+/// `wait` is what all operations waited together.
+@derive(std.Json, Copy)
+pub struct DiskUse { read: Flow, written: Flow, operations: u64, wait: u64 }
+
+@derive(std.Json, Copy)
+pub struct NetworkUse { received: Flow, sent: Flow, faults: u64 }
+
+/// Filesystems such as btrfs allot inodes as they go and have no count.
+@derive(std.Json)
+pub struct Filesystem {
+    @std.Json(rename_all: "camelCase") path: str,
+    total: u64,
+    available: u64,
+    @std.Json(omit_empty: true) inodes: Option<u64>,
+    @std.Json(omit_empty: true) inodes_free: Option<u64>,
+}
+
+/// `cpu` is a share of the whole server, so containers add up to its `busy`.
+/// Without a `limit` a container may take all the memory there is.
+@derive(std.Json)
+pub struct ContainerUse {
+    @std.Json(rename_all: "camelCase") name: str,
+    cpu: u64,
+    memory: u64,
+    @std.Json(omit_empty: true) limit: Option<u64>,
+    oom_kills: u64,
+    restarts: u64,
+}

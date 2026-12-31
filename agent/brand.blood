@@ -1,0 +1,11 @@
+/// Every string that carries the product's working codename.
+namespace agent
+
+pub const NAME: str = "spur-agent"
+pub const VERSION: str = "0.1.0"
+pub const URL_VARIABLE: str = "SPUR_URL"
+pub const TOKEN_VARIABLE: str = "SPUR_AGENT_TOKEN"
+
+pub const USAGE: str = "usage: spur-agent            report to $$SPUR_URL with $$SPUR_AGENT_TOKEN
+       spur-agent --preview  print one report and send nothing
+       spur-agent --version"

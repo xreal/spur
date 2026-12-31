@@ -30,6 +30,22 @@ const rules = [
     ['A certificate runs out', 'Under 14 days left, critical under 3.'],
     ['Orders stopped', 'None in 3 hours that usually bring at least 5, checked every 15 minutes.'],
     ['Conversion dropped', 'The last 24 hours converted 30% worse than the same hours of the 4 weeks before.'],
+    ['A server went silent', 'No report for 5 minutes, critical after 15.'],
+    ['A disk is almost full', 'Under a tenth and 50 GB left, or room for few more files. Critical under 3%.'],
+    ['Memory ran out', 'The kernel killed a process, on the server or in a container.'],
+    [
+        'A server can’t keep up',
+        'Work stands still for want of memory, disk or CPU for 10 minutes. High load alone is fine.',
+    ],
+    [
+        'A service or container keeps failing',
+        'systemd gave up on a service, or Docker restarted a container 3 times in 15 minutes.',
+    ],
+    [
+        'Unusually much data leaves',
+        'Over 1 GB in an hour, 3 times the most of 4 weeks at that time, without a rush of visitors.',
+    ],
+    ['A job stayed away', 'It is later than you allow, said it failed, or sent a number outside its limits.'],
 ];
 
 export default function Alerts({ site, manages, channels, alerts, maxChannels, silences, status, errors }: Props) {

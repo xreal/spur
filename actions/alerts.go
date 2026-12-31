@@ -43,22 +43,35 @@ type condition struct {
 
 // rule watches one kind of trouble. It runs every minute unless every
 // says otherwise; a condition must stay gone for settle before its
-// recovery is announced, so a page that flaps is one alert, not ten.
+// recovery is announced, so a page that flaps is one alert, not ten. A rule
+// that catchesUp goes by who hasn't called, so it waits after Spur itself
+// was away until everyone had the time to.
 type rule struct {
-	name     string
-	every    time.Duration
-	settle   time.Duration
-	screen   string
-	firing   func(ctx context.Context, site alertSite, now time.Time) (map[string]condition, error)
-	describe func(alert models.Alert, site alertSite) (headline, detail string)
-	recovery func(alert models.Alert, site alertSite) (headline, detail string)
+	name      string
+	every     time.Duration
+	settle    time.Duration
+	catchesUp bool
+	screen    string
+	firing    func(ctx context.Context, site alertSite, now time.Time) (map[string]condition, error)
+	describe  func(alert models.Alert, site alertSite) (headline, detail string)
+	recovery  func(alert models.Alert, site alertSite) (headline, detail string)
 }
 
-func (r rule) due(now time.Time) bool {
+const catchUp = 10 * time.Minute
+
+func (r rule) due(now, startedAt time.Time) bool {
+	if r.catchesUp && now.Sub(startedAt) < catchUp {
+		return false
+	}
+
 	return r.every == 0 || now.Truncate(time.Minute).Equal(now.Truncate(r.every))
 }
 
-var rules = []rule{monitorDown, certificateExpiring, missingOrders, conversionDropped}
+var rules = []rule{
+	monitorDown, certificateExpiring, missingOrders, conversionDropped,
+	serverSilent, serverDiskFull, serverOutOfMemory, serverStrained, serviceFailed, containerRestarting, unusualOutbound,
+	jobMissed, jobFailed, jobOutside,
+}
 
 type alertSite struct {
 	ID       int64  `db:"id"`
@@ -89,7 +102,7 @@ func EvaluateAlerts(ctx context.Context) error {
 			return err
 		}
 		for _, rule := range rules {
-			if !rule.due(now) {
+			if !rule.due(now, services.From(ctx).StartedAt) {
 				continue
 			}
 			firing, err := rule.firing(ctx, site, now)

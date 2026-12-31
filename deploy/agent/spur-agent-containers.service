@@ -1,0 +1,30 @@
+# Tells the agent what Docker's containers are called. Asking Docker takes
+# root, so it happens here, apart from the agent: one fixed question once a
+# minute, no input, no network, and a file with four words per container.
+[Unit]
+Description=Container names for the Spur server agent
+After=docker.service
+ConditionPathExists=/var/run/docker.sock
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'ids=$(docker ps --quiet --no-trunc --filter status=running --filter status=restarting) && { [ -z "$ids" ] || docker inspect --format "{{.Id}} {{.RestartCount}} {{.State.Status}} {{slice .Name 1}}" $ids; } >containers.new && mv containers.new containers'
+WorkingDirectory=/run/spur-agent
+RuntimeDirectory=spur-agent
+RuntimeDirectoryPreserve=yes
+TimeoutStartSec=20
+
+CapabilityBoundingSet=CAP_DAC_OVERRIDE
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+SystemCallArchitectures=native
+Nice=10

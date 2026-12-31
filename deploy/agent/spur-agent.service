@@ -1,0 +1,46 @@
+# The server agent, shut in as far as it goes: it reads the kernel's
+# counters and talks to Spur, so it gets no privileges, no writable disk
+# and little memory.
+[Unit]
+Description=Spur server agent
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/spur-agent
+EnvironmentFile=/etc/spur-agent.env
+Restart=always
+RestartSec=10
+
+# A user of its own, made by the installer. DynamicUser would do, but D-Bus
+# hangs up on users it can't look up, and with it goes systemd's list of
+# failed services.
+User=spur-agent
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+PrivateTmp=yes
+RemoveIPC=yes
+RestrictSUIDSGID=yes
+ProtectSystem=strict
+# Read-only rather than hidden: a /home on its own disk fills up too.
+ProtectHome=read-only
+PrivateDevices=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+# The shop comes first. The room above the agent's own few MB is for the
+# curl it starts once a minute.
+Nice=10
+MemoryMax=64M
+TasksMax=16
+
+[Install]
+WantedBy=multi-user.target

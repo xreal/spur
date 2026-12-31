@@ -1,0 +1,188 @@
+/// Adds samples up to one window without keeping any: averages come from
+/// the counters themselves, and the worst sample stays visible as the peak.
+namespace agent
+
+pub const NS_PER_MS: u64 = 1_000_000
+const NS_PER_SECOND: u64 = 1_000_000_000
+
+@derive(Copy)
+pub struct Share { part: u64, whole: u64, peak: u64 }
+
+pub fn Share.new() -> Share { Share { part: 0, whole: 0, peak: 0 } }
+
+pub fn Share.add(mut s: Share, part: u64, whole: u64) {
+    s.part += part
+    s.whole += whole
+    s.peak = std.num.max(s.peak, basis_points(part, whole))
+}
+
+pub fn Share.level(s: Share) -> Level { Level { avg: basis_points(s.part, s.whole), max: s.peak } }
+
+@derive(Copy)
+pub struct Volume { bytes: u64, peak: u64 }
+
+pub fn Volume.new() -> Volume { Volume { bytes: 0, peak: 0 } }
+
+pub fn Volume.add(mut v: Volume, bytes: u64, elapsed_ns: u64) {
+    v.bytes += bytes
+    v.peak = std.num.max(v.peak, per_second(bytes, elapsed_ns))
+}
+
+pub fn Volume.flow(v: Volume) -> Flow { Flow { bytes: v.bytes, peak: v.peak } }
+
+/// Never above 10000: the kernel's counters are read one after the other,
+/// so a part can run slightly ahead of its whole.
+pub fn basis_points(part: u64, whole: u64) -> u64 {
+    if whole == 0 { return 0 }
+    std.num.min(part.to_f64() / whole.to_f64() * 10000.0, 10000.0).to_u64()
+}
+
+priv fn per_second(bytes: u64, elapsed_ns: u64) -> u64 {
+    if elapsed_ns == 0 { return 0 }
+    (bytes.to_f64() / elapsed_ns.to_f64() * NS_PER_SECOND.to_f64()).to_u64()
+}
+
+/// How far a counter moved. One that fell started over, with its device or
+/// its driver, and says nothing about this sample.
+pub fn since(now: u64, before: u64) -> u64 { if now > before { now - before } else { 0 } }
+
+/// Everything one window needs from the samples between its two ends.
+pub struct Tally {
+    started: u64,
+    samples: u64,
+    busy: Share,
+    iowait: Share,
+    steal: Share,
+    stalled_cpu: Share,
+    stalled_memory: Share,
+    stalled_memory_full: Share,
+    stalled_io: Share,
+    stalled_io_full: Share,
+    available_sum: u64,
+    available_min: u64,
+    swap_used: u64,
+    swapped_in: u64,
+    swapped_out: u64,
+    oom_kills: u64,
+    read: Volume,
+    written: Volume,
+    operations: u64,
+    wait_ms: u64,
+    received: Volume,
+    sent: Volume,
+    faults: u64,
+}
+
+pub fn Tally.new(started: u64) -> Tally {
+    Tally {
+        started,
+        samples: 0,
+        busy: Share.new(),
+        iowait: Share.new(),
+        steal: Share.new(),
+        stalled_cpu: Share.new(),
+        stalled_memory: Share.new(),
+        stalled_memory_full: Share.new(),
+        stalled_io: Share.new(),
+        stalled_io_full: Share.new(),
+        available_sum: 0,
+        available_min: std.u64.MAX,
+        swap_used: 0,
+        swapped_in: 0,
+        swapped_out: 0,
+        oom_kills: 0,
+        read: Volume.new(),
+        written: Volume.new(),
+        operations: 0,
+        wait_ms: 0,
+        received: Volume.new(),
+        sent: Volume.new(),
+        faults: 0,
+    }
+}
+
+/// Counts what happened between two samples.
+pub fn Tally.add(mut t: Tally, before: Sample, now: Sample) {
+    let elapsed = since(now.at, before.at)
+    t.samples += 1
+
+    let ticks = since(now.cpu.total, before.cpu.total)
+    t.busy.add(since(now.cpu.busy, before.cpu.busy), ticks)
+    t.iowait.add(since(now.cpu.iowait, before.cpu.iowait), ticks)
+    t.steal.add(since(now.cpu.steal, before.cpu.steal), ticks)
+
+    if now.stalls is .Some(stalls) && before.stalls is .Some(earlier) {
+        let us = elapsed / 1000
+        t.stalled_cpu.add(since(stalls.cpu, earlier.cpu), us)
+        t.stalled_memory.add(since(stalls.memory, earlier.memory), us)
+        t.stalled_memory_full.add(since(stalls.memory_full, earlier.memory_full), us)
+        t.stalled_io.add(since(stalls.io, earlier.io), us)
+        t.stalled_io_full.add(since(stalls.io_full, earlier.io_full), us)
+    }
+
+    t.available_sum += now.memory.available
+    t.available_min = std.num.min(t.available_min, now.memory.available)
+    t.swap_used = std.num.max(t.swap_used, since(now.memory.swap_total, now.memory.swap_free))
+    t.swapped_in += since(now.paging.swapped_in, before.paging.swapped_in)
+    t.swapped_out += since(now.paging.swapped_out, before.paging.swapped_out)
+    t.oom_kills += since(now.paging.oom_kills, before.paging.oom_kills)
+
+    t.read.add(since(now.disk.read_bytes, before.disk.read_bytes), elapsed)
+    t.written.add(since(now.disk.written_bytes, before.disk.written_bytes), elapsed)
+    t.operations += since(now.disk.operations, before.disk.operations)
+    t.wait_ms += since(now.disk.wait_ms, before.disk.wait_ms)
+
+    t.received.add(since(now.network.received_bytes, before.network.received_bytes), elapsed)
+    t.sent.add(since(now.network.sent_bytes, before.network.sent_bytes), elapsed)
+    t.faults += since(now.network.faults, before.network.faults)
+}
+
+/// The window a tally of at least one sample came to. Swapped pages are
+/// worth `page` bytes each.
+pub fn Tally.window(t: Tally, seq: u64, last: Sample, machine: Machine, page: u64) -> Window
+    requires t.samples > 0
+{
+    Window {
+        seq,
+        end: last.at / NS_PER_MS,
+        duration: since(last.at, t.started) / NS_PER_MS,
+        samples: t.samples,
+        uptime: last.uptime,
+        reboot_required: machine.reboot_required,
+        cpu: CpuUse {
+            cores: last.cores,
+            load: last.load,
+            busy: t.busy.level(),
+            iowait: t.iowait.level(),
+            steal: t.steal.level(),
+        },
+        memory: MemoryUse {
+            total: last.memory.total,
+            available_avg: t.available_sum / t.samples,
+            available_min: t.available_min,
+            swap_total: last.memory.swap_total,
+            swap_used: t.swap_used,
+            swapped_in: t.swapped_in * page,
+            swapped_out: t.swapped_out * page,
+            oom_kills: t.oom_kills,
+        },
+        pressure: if last.stalls is .None { .None } else {
+            .Some(Pressure {
+                cpu: t.stalled_cpu.level(),
+                memory: t.stalled_memory.level(),
+                memory_full: t.stalled_memory_full.level(),
+                io: t.stalled_io.level(),
+                io_full: t.stalled_io_full.level(),
+            })
+        },
+        disk: if machine.disks.is_empty() { .None } else {
+            .Some(DiskUse { read: t.read.flow(), written: t.written.flow(), operations: t.operations, wait: t.wait_ms })
+        },
+        network: if machine.interfaces.is_empty() { .None } else {
+            .Some(NetworkUse { received: t.received.flow(), sent: t.sent.flow(), faults: t.faults })
+        },
+        filesystems: machine.filesystems.clone(),
+        containers: .None,
+        failed_services: .None,
+    }
+}

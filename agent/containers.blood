@@ -1,0 +1,135 @@
+/// The Docker containers on this server. What they use comes from their
+/// control groups, which anyone may read. What they are called only Docker
+/// knows, and its socket is as good as root, so the agent never opens it: a
+/// helper beside it leaves the names in a file.
+namespace agent
+
+/// One line per container: its ID, its restarts, its state and its name.
+const NAMES: str = "/run/spur-agent/containers"
+
+const CGROUPS: str = "/sys/fs/cgroup"
+
+/// The ones using the most memory stay; nobody reads a longer list.
+const MAX_CONTAINERS: u64 = 40
+
+/// Counters run since the container started. Without a control group it is
+/// between two attempts to start.
+pub struct Container {
+    id: str,
+    name: str,
+    /// Whether Docker's name is known; until then it goes by its short ID.
+    named: bool,
+    cpu_us: u64,
+    memory: u64,
+    limit: Option<u64>,
+    oom_kills: u64,
+    restarts: u64,
+}
+
+/// What Docker says about a container.
+pub struct Known { id: str, name: str, restarts: u64, restarting: bool }
+
+/// Every container of the moment, or `.None` on a kernel without the unified
+/// hierarchy of cgroup v2.
+pub fn Container.all(mut text: std.bytes.Bytes) -> Option<Vec<Container>> needs { std.sys.Fs } {
+    if !(std.sys.Fs.exists("$CGROUPS/cgroup.controllers") ?? false) { return .None }
+    let known = known_containers(mut text)
+    let found: Vec<Container> = []
+    // Docker's groups sit under systemd's slice, or in their own directory
+    // where Docker manages them itself.
+    for parent in ["$CGROUPS/system.slice", "$CGROUPS/docker"] {
+        for name in names_in(parent) {
+            if container_id(name) is .Some(id) { found.push(measure(id, "$parent/$name", known, mut text)) }
+        }
+    }
+    for k in known {
+        if k.restarting && !(found.any { c => c.id == k.id }) {
+            found.push(Container {
+                id: k.id.clone(), name: k.name.clone(), named: true, cpu_us: 0, memory: 0, limit: .None, oom_kills: 0, restarts: k.restarts,
+            })
+        }
+    }
+    found.sort_by { a, b => b.memory.cmp(a.memory) }
+    found.truncate(MAX_CONTAINERS)
+    .Some(found)
+}
+
+/// The 64 digits in `docker-<id>.scope`, or the whole name where Docker made
+/// the directory.
+pub fn container_id(directory: str) -> Option<str> {
+    let scope = directory.strip_prefix("docker-") ?? directory.clone()
+    let id = scope.strip_suffix(".scope") ?? scope.clone()
+    let bytes: [u8] = id
+    if bytes.len() != 64 { return .None }
+    for byte in bytes {
+        if !(byte >= '0' && byte <= '9' || byte >= 'a' && byte <= 'f') { return .None }
+    }
+    .Some(id.clone())
+}
+
+priv fn measure(id: str, group: str, known: Vec<Known>, mut text: std.bytes.Bytes) -> Container needs { std.sys.Fs } {
+    let short = id[..12]
+    let c = Container { id: id.clone(), name: short.clone(), named: false, cpu_us: 0, memory: 0, limit: .None, oom_kills: 0, restarts: 0 }
+    for k in known {
+        if k.id == id {
+            c.name = k.name.clone()
+            c.named = true
+            c.restarts = k.restarts
+        }
+    }
+    if has(group, "cpu.stat", mut text) { c.cpu_us = labelled(text, "usage_usec ") }
+    if has(group, "memory.current", mut text) { c.memory = number(text) }
+    // Cached files the kernel can drop at any time are no use of memory.
+    if has(group, "memory.stat", mut text) { c.memory = since(c.memory, labelled(text, "inactive_file ")) }
+    if has(group, "memory.max", mut text) && !std.bytes.starts_with(text, "max") { c.limit = .Some(number(text)) }
+    if has(group, "memory.events", mut text) { c.oom_kills = labelled(text, "oom_kill ") }
+    c
+}
+
+/// Reads one file of a group. A container may stop at any moment, and its
+/// files go with it.
+priv fn has(group: str, file: str, mut into: std.bytes.Bytes) -> bool needs { std.sys.Fs } {
+    (try read("$group/$file", mut into)).is_ok()
+}
+
+priv fn known_containers(mut text: std.bytes.Bytes) -> Vec<Known> needs { std.sys.Fs } {
+    if (try read(NAMES, mut text)).is_ok() { Known.parse(text) } else { [] }
+}
+
+pub fn Known.parse(text: [u8]) -> Vec<Known> {
+    let known: Vec<Known> = []
+    let at: u64 = 0
+    while at < text.len() {
+        let start = at
+        let end = std.bytes.next_line(text, mut at)
+        let line = text[start..end]
+        if word_at(line, 3).len() == 0 { continue }
+        known.push(Known {
+            id: std.text.from_utf8_lossy(word_at(line, 0)),
+            restarts: number_at(line, 1),
+            restarting: std.bytes.starts_with(word_at(line, 2), "restarting"),
+            name: std.text.from_utf8_lossy(word_at(line, 3)),
+        })
+    }
+    known
+}
+
+/// What a container did since `before`, `cpu_us` being all the CPU time the
+/// server had to give. One that wasn't there before did it all since then,
+/// but one whose name was missing before may have restarted long ago.
+pub fn Container.used(c: Container, before: Vec<Container>, cpu_us: u64) -> ContainerUse {
+    let then = Container { id: "", name: "", named: true, cpu_us: 0, memory: 0, limit: .None, oom_kills: 0, restarts: 0 }
+    for b in before { if b.id == c.id { then = b.clone() } }
+    ContainerUse {
+        name: c.name.clone(),
+        cpu: basis_points(grown(c.cpu_us, then.cpu_us), cpu_us),
+        memory: c.memory,
+        limit: c.limit,
+        oom_kills: grown(c.oom_kills, then.oom_kills),
+        restarts: if then.named { grown(c.restarts, then.restarts) } else { 0 },
+    }
+}
+
+/// A container's counters start over with it, so one that fell counted all
+/// it shows since.
+priv fn grown(now: u64, before: u64) -> u64 { if now < before { now } else { now - before } }

@@ -1,0 +1,50 @@
+namespace agent
+
+test "a guest's CPU time is not counted twice" {
+    let stat = "cpu  100 20 30 800 40 5 5 10 60 0\ncpu0 50 10 15 400 20 2 3 5 30 0\ncpu1 50 10 15 400 20 3 2 5 30 0\nintr 12345\nbtime 1798459262\n"
+    assert CpuTime.parse(stat) == CpuTime { busy: 160, iowait: 40, steal: 10, total: 1010 }
+    assert count_cores(stat) == 2
+}
+
+test "memory is read in bytes" {
+    let meminfo = "MemTotal:        4018204 kB\nMemFree:          201232 kB\nMemAvailable:    1893240 kB\nSwapCached:            0 kB\nSwapTotal:       1048572 kB\nSwapFree:         999424 kB\n"
+    let memory = Memory.parse(meminfo)
+    assert memory.total == 4018204 * 1024
+    assert memory.available == 1893240 * 1024
+    assert memory.swap_free == 999424 * 1024
+}
+
+test "a counter whose name starts like another is not mistaken for it" {
+    let vmstat = "pswpin 7\npswpout 9\noom_kill_disable 4\noom_kill 2\n"
+    assert Paging.parse(vmstat) == Paging { swapped_in: 7, swapped_out: 9, oom_kills: 2 }
+}
+
+test "pressure is read from its total, not the kernel's own averages" {
+    let pressure = "some avg10=1.53 avg60=0.87 avg300=0.22 total=58761459\nfull avg10=0.00 avg60=0.13 avg300=0.10 total=57422\n"
+    assert stalled_us(pressure, "some") == 58761459
+    assert stalled_us(pressure, "full") == 57422
+    assert stalled_us("some avg10=0.00 avg60=0.00 avg300=0.00 total=9\n", "full") == 0
+}
+
+test "only whole disks count, never their partitions again" {
+    let diskstats = " 254 0 vda 100 0 2000 30 50 0 4000 70 0 90 100 0 0 0 0 0 0\n 254 1 vda1 90 0 1900 29 49 0 3900 69 0 89 98 0 0 0 0 0 0\n   7 0 loop0 5 0 40 1 0 0 0 0 0 1 1 0 0 0 0 0 0\n"
+    let disk = DiskTraffic.parse(diskstats, ["vda"])
+    assert disk == DiskTraffic { read_bytes: 1024000, written_bytes: 2048000, operations: 150, wait_ms: 100 }
+}
+
+test "traffic is counted on the server's own interfaces" {
+    let net_dev = "Inter-|   Receive                                                |  Transmit\n face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed\n    lo: 999 9 0 0 0 0 0 0 999 9 0 0 0 0 0 0\n  eth0: 5000 50 1 2 0 0 0 0 7000 70 3 4 0 0 0 0\ndocker0: 400 4 0 9 0 0 0 0 300 3 0 0 0 0 0 0\n"
+    let network = NetworkTraffic.parse(net_dev, ["eth0"])
+    assert network == NetworkTraffic { received_bytes: 5000, sent_bytes: 7000, faults: 10 }
+}
+
+test "load and uptime keep what the report needs" {
+    assert load_hundredths("0.42 1.13 0.09 1/389 12345\n") == 42
+    assert load_hundredths("12.05 1.13 0.09 1/389 12345\n") == 1205
+    assert uptime_seconds("350735.47 234388.90\n") == 350735
+}
+
+test "a filesystem mounted twice is one filesystem" {
+    let mounts = "/dev/vda1 /srv/bind/deep ext4 rw 0 0\n/dev/vda1 / ext4 rw,relatime 0 0\n/dev/vdb /mnt/shop\\040data xfs rw 0 0\ntmpfs /run tmpfs rw 0 0\noverlay /var/lib/docker/overlay2/x/merged overlay rw 0 0\n/dev/loop3 /snap/core/1 squashfs ro 0 0\nnas:/export /backup nfs4 rw 0 0\n"
+    assert local_mounts(mounts) == ["/", "/mnt/shop data"]
+}

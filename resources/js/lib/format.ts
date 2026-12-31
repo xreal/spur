@@ -11,6 +11,16 @@ const millions = new Intl.NumberFormat('en-US', {
 export const brief = (value: number) => (Math.abs(value) < 1e6 ? number(value) : millions.format(value));
 export const compact = (value: number) => short.format(value);
 export const percent = (ratio: number, digits = 1) => (ratio * 100).toFixed(digits) + '%';
+
+const sizes = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+
+/** A size in steps of 1000, the way disks are sold and alerts write them. */
+export function bytes(size: number) {
+    const step = Math.min(sizes.length - 1, Math.max(0, Math.floor(Math.log10(Math.max(1, Math.abs(size))) / 3)));
+    const value = size / 1000 ** step;
+    return value.toFixed(step && Math.abs(value) < 100 ? 1 : 0) + ' ' + sizes[step];
+}
+
 export const formatDay = (date: Date) => date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 export const formatMonth = (date: Date) => date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
 

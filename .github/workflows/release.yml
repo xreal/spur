@@ -1,6 +1,6 @@
 # A tag like v1.2.3 becomes a release: checked, built for x86-64 and ARM64,
 # pushed as ghcr.io/<owner>/spur:1.2.3 (and :1.2), and published with the
-# installer attached. Servers move to it with `spur update`.
+# installer and the server agent attached. Servers move to it with `spur update`.
 name: Release
 
 on:
@@ -63,6 +63,18 @@ jobs:
                       ${{ steps.release.outputs.image }}:${{ steps.release.outputs.minor }}
                   cache-from: type=gha
                   cache-to: type=gha,mode=max
-            - name: Publish the release with its installer
+            - uses: docker/build-push-action@v6
+              with:
+                  context: .
+                  target: agent
+                  platforms: linux/amd64,linux/arm64
+                  provenance: false
+                  outputs: type=local,dest=agent-files
+                  cache-from: type=gha
+            - name: Pack the server agent
+              run: |
+                  tar -czf spur-agent-x86_64.tar.gz -C agent-files/linux_amd64 spur-agent
+                  tar -czf spur-agent-aarch64.tar.gz -C agent-files/linux_arm64 spur-agent
+            - name: Publish the release with its installer and the server agent
               env: { GH_TOKEN: '${{ github.token }}' }
-              run: gh release create "$GITHUB_REF_NAME" deploy/install.sh --generate-notes --verify-tag
+              run: gh release create "$GITHUB_REF_NAME" deploy/install.sh spur-agent-*.tar.gz --generate-notes --verify-tag

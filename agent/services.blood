@@ -1,0 +1,44 @@
+/// The services systemd gave up on.
+namespace agent
+
+const MAX_SERVICES: u64 = 20
+
+/// Asking takes milliseconds; a systemd that needs longer has other worries.
+const ANSWER_WITHIN: u64 = 4_000_000_000
+
+/// Units that failed and stayed down, or `.None` where no systemd answers.
+pub fn failed_services() -> Option<Vec<str>> needs { std.sys.Process } {
+    let ask = std.sys.command("systemctl")
+    ask.args = ["list-units", "--state=failed", "--plain", "--no-legend", "--no-pager", "--full"]
+    std.sys.timeout(mut ask, ANSWER_WITHIN)
+    let asked: Option<std.sys.Output> = try std.sys.Process.run(ask)
+    let .Some(output) = asked else { return .None }
+    answered(output)
+}
+
+/// Not being able to ask is no sign that every service is fine.
+pub fn answered(output: std.sys.Output) -> Option<Vec<str>> {
+    if output.status == (.Code { code: 0 }) { .Some(units_in(output.stdout)) } else { .None }
+}
+
+/// The first word of each line is the unit; its description stays here.
+pub fn units_in(listing: str) -> Vec<str> {
+    let bytes: [u8] = listing
+    let units: Vec<str> = []
+    let at: u64 = 0
+    while at < bytes.len() && units.len() < MAX_SERVICES {
+        let start = at
+        let end = std.bytes.next_line(bytes, mut at)
+        let unit = std.text.from_utf8_lossy(word_at(bytes[start..end], 0))
+        if !unit.is_empty() { units.push(without_address(unit)) }
+    }
+    units
+}
+
+/// systemd names a connection's own unit after both its ends, as in
+/// `ssh@1-10.0.0.1:22-203.0.113.9:51234.service`. Visitors' addresses don't
+/// leave the server.
+priv fn without_address(unit: str) -> str {
+    if !unit.contains(":") { return unit.clone() }
+    "${unit.split("@")[0]}@"
+}

@@ -29,6 +29,8 @@ analytics/          ClickHouse rollup reads for the app (clickhouse-go/v2)
 resources/js/       Inertia.js React + TypeScript + Tailwind + @tanstack/charts UI
 tracker/            Zero-dependency TS source compiled to < 5 KB gzipped spur.js
 edge/cloudflare/    Optional Cloudflare Worker (WAF/bot pre-filter, signed GeoIP proxy)
+agent/              Server agent in Blood: static binary, no root, no sockets of its own
+servers/            Wire format of the agent's reports and what of it is believed
 deploy/             Installer, `spur` CLI, Docker Compose, Caddyfile (never Kubernetes)
 site/               Cloudflare Worker for spur.ws: landing page, demo, get.spur.ws installer redirect
 ```

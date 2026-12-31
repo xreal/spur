@@ -1,0 +1,182 @@
+/// Reads the counters the Linux kernel serves as text under /proc.
+namespace agent
+
+/// CPU time of all cores since boot, in ticks.
+@derive(Copy, Eq, Show)
+pub struct CpuTime { busy: u64, iowait: u64, steal: u64, total: u64 }
+
+/// How long tasks have stalled since boot, in microseconds: `some` while at
+/// least one waited, `full` while nothing else could run either.
+@derive(Copy, Eq, Show)
+pub struct Stalls { cpu: u64, memory: u64, memory_full: u64, io: u64, io_full: u64 }
+
+@derive(Copy, Eq, Show)
+pub struct Memory { total: u64, available: u64, swap_total: u64, swap_free: u64 }
+
+/// Pages swapped and processes killed for want of memory, since boot.
+@derive(Copy, Eq, Show)
+pub struct Paging { swapped_in: u64, swapped_out: u64, oom_kills: u64 }
+
+@derive(Copy, Eq, Show)
+pub struct DiskTraffic { read_bytes: u64, written_bytes: u64, operations: u64, wait_ms: u64 }
+
+/// `faults` are packets the kernel dropped or found broken.
+@derive(Copy, Eq, Show)
+pub struct NetworkTraffic { received_bytes: u64, sent_bytes: u64, faults: u64 }
+
+// /proc/diskstats counts 512-byte sectors whatever the disk's own are.
+const SECTOR: u64 = 512
+
+/// The `cpu` line of /proc/stat. Its guest columns are already part of user
+/// and nice, so counting them again would overstate a virtualization host.
+pub fn CpuTime.parse(stat: [u8]) -> CpuTime {
+    let line = line_starting(stat, "cpu ") ?? stat[..0]
+    let user = number_at(line, 1)
+    let nice = number_at(line, 2)
+    let system = number_at(line, 3)
+    let idle = number_at(line, 4)
+    let iowait = number_at(line, 5)
+    let irq = number_at(line, 6)
+    let softirq = number_at(line, 7)
+    let steal = number_at(line, 8)
+    let busy = user + nice + system + irq + softirq
+    CpuTime { busy, iowait, steal, total: busy + idle + iowait + steal }
+}
+
+pub fn count_cores(stat: [u8]) -> u64 {
+    let cores: u64 = 0
+    let at: u64 = 0
+    while at < stat.len() {
+        let start = at
+        let end = std.bytes.next_line(stat, mut at)
+        let line = stat[start..end]
+        if line.len() > 3 && std.bytes.starts_with(line, "cpu") && line[3] != ' ' { cores += 1 }
+    }
+    cores
+}
+
+pub fn Memory.parse(meminfo: [u8]) -> Memory {
+    Memory {
+        total: kilobytes(meminfo, "MemTotal:"),
+        available: kilobytes(meminfo, "MemAvailable:"),
+        swap_total: kilobytes(meminfo, "SwapTotal:"),
+        swap_free: kilobytes(meminfo, "SwapFree:"),
+    }
+}
+
+priv fn kilobytes(meminfo: [u8], label: str) -> u64 { labelled(meminfo, label) * 1024 }
+
+pub fn Paging.parse(vmstat: [u8]) -> Paging {
+    Paging {
+        swapped_in: labelled(vmstat, "pswpin "),
+        swapped_out: labelled(vmstat, "pswpout "),
+        oom_kills: labelled(vmstat, "oom_kill "),
+    }
+}
+
+/// The `total=` of a /proc/pressure file's `some` or `full` line.
+pub fn stalled_us(pressure: [u8], kind: str) -> u64 {
+    let line = line_starting(pressure, kind) ?? pressure[..0]
+    let label = "total="
+    let found = std.bytes.find(line, 0, line.len(), label)
+    if found == line.len() { return 0 }
+    number(line[found + label.len()..])
+}
+
+pub fn DiskTraffic.parse(diskstats: [u8], disks: Vec<str>) -> DiskTraffic {
+    let sum = DiskTraffic { read_bytes: 0, written_bytes: 0, operations: 0, wait_ms: 0 }
+    let at: u64 = 0
+    while at < diskstats.len() {
+        let start = at
+        let end = std.bytes.next_line(diskstats, mut at)
+        let line = diskstats[start..end]
+        if names(disks, word_at(line, 2)) {
+            sum.operations += number_at(line, 3) + number_at(line, 7)
+            sum.read_bytes += number_at(line, 5) * SECTOR
+            sum.wait_ms += number_at(line, 6) + number_at(line, 10)
+            sum.written_bytes += number_at(line, 9) * SECTOR
+        }
+    }
+    sum
+}
+
+pub fn NetworkTraffic.parse(net_dev: [u8], interfaces: Vec<str>) -> NetworkTraffic {
+    let sum = NetworkTraffic { received_bytes: 0, sent_bytes: 0, faults: 0 }
+    let at: u64 = 0
+    while at < net_dev.len() {
+        let start = at
+        let end = std.bytes.next_line(net_dev, mut at)
+        let line = net_dev[start..end]
+        let colon = std.bytes.find_byte(line, 0, line.len(), ':')
+        if colon < line.len() && names(interfaces, std.bytes.trim_ascii(line[..colon])) {
+            let counters = line[colon + 1..]
+            sum.received_bytes += number_at(counters, 0)
+            sum.sent_bytes += number_at(counters, 8)
+            sum.faults += number_at(counters, 2) + number_at(counters, 3) + number_at(counters, 10) + number_at(counters, 11)
+        }
+    }
+    sum
+}
+
+/// The first figure of /proc/loadavg, times 100.
+pub fn load_hundredths(loadavg: [u8]) -> u64 {
+    let word = word_at(loadavg, 0)
+    let dot = std.bytes.find_byte(word, 0, word.len(), '.')
+    if dot == word.len() { return number(word) * 100 }
+    number(word[..dot]) * 100 + number(word[dot + 1..])
+}
+
+/// Whole seconds from /proc/uptime.
+pub fn uptime_seconds(uptime: [u8]) -> u64 { number(word_at(uptime, 0)) }
+
+priv fn names(list: Vec<str>, name: [u8]) -> bool {
+    for candidate in list {
+        let bytes: [u8] = candidate
+        if bytes == name { return true }
+    }
+    false
+}
+
+priv fn line_starting(text: [u8], label: str) -> Option<[u8]> from { text } {
+    let at: u64 = 0
+    while at < text.len() {
+        let start = at
+        let end = std.bytes.next_line(text, mut at)
+        if std.bytes.starts_with(text[start..end], label) { return .Some(text[start..end]) }
+    }
+    .None
+}
+
+/// The number that follows `label` at the start of a line, 0 without one.
+priv fn labelled(text: [u8], label: str) -> u64 {
+    let line = line_starting(text, label) ?? text[..0]
+    if line.len() == 0 { return 0 }
+    number(std.bytes.trim_ascii(line[label.len()..]))
+}
+
+priv fn number_at(line: [u8], index: u64) -> u64 { number(word_at(line, index)) }
+
+priv fn word_at(line: [u8], index: u64) -> [u8] from { line } {
+    let at: u64 = 0
+    for _ in 0..index { let _ = next_word(line, mut at) }
+    next_word(line, mut at)
+}
+
+priv fn next_word(line: [u8], mut at: u64) -> [u8] from { line } {
+    while at < line.len() && is_blank(line[at]) { at += 1 }
+    let start = at
+    while at < line.len() && !is_blank(line[at]) { at += 1 }
+    line[start..at]
+}
+
+priv fn is_blank(byte: u8) -> bool { byte == ' ' || byte == '\t' || byte == '\n' }
+
+/// The digits `text` starts with. Counters a kernel lets wrap stay in range.
+priv fn number(text: [u8]) -> u64 {
+    let value: u64 = 0
+    for byte in text {
+        if byte < '0' || byte > '9' { break }
+        value = value.wrapping_mul(10).wrapping_add((byte - '0').to_u64())
+    }
+    value
+}

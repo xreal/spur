@@ -1,0 +1,164 @@
+/// Runs the agent on a server made of files in memory.
+namespace agent
+
+layer Disks.Fake: Disks {
+    fn usage(path: str) -> Option<Usage> {
+        if path == "/" { .Some(Usage { total: 40000, available: 10000, inodes: 0, inodes_free: 0 }) } else { .None }
+    }
+    fn page_size() -> u64 { 4096 }
+}
+
+const SECONDS: i64 = 1_000_000_000
+
+struct Counters {
+    busy: u64 = 0,
+    idle: u64 = 0,
+    available_kb: u64 = 2000,
+    stalled_us: u64 = 0,
+    oom_kills: u64 = 0,
+    written_sectors: u64 = 0,
+    received: u64 = 0,
+}
+
+priv fn put(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(std.path.parent(path) ?? "/")?
+    std.sys.write_text(path, text)?
+}
+
+priv fn boot() needs { std.sys.Fs } fails { std.sys.IoError } {
+    put("/sys/block/vda/device/vendor", "0x1af4")?
+    put("/sys/block/loop0/size", "0")?
+    put("/sys/class/net/eth0/device/vendor", "0x1af4")?
+    put("/sys/class/net/docker0/mtu", "1500")?
+    put("/proc/self/mounts", "/dev/vda1 / ext4 rw 0 0\n")?
+    put("/proc/sys/kernel/random/uuid", "0f0f0f0f-aaaa-4bbb-8ccc-121212121212\n")?
+    put("/proc/loadavg", "0.42 0.30 0.10 1/200 999\n")?
+    put("/proc/uptime", "350735.47 234388.90\n")?
+    count(Counters {})?
+    press(0)?
+}
+
+priv fn count(c: Counters) needs { std.sys.Fs } fails { std.sys.IoError } {
+    put("/proc/stat", "cpu  ${c.busy} 0 0 ${c.idle} 0 0 0 0 0 0\ncpu0 0 0 0 0 0 0 0 0 0 0\n")?
+    put("/proc/meminfo", "MemTotal: 4000 kB\nMemAvailable: ${c.available_kb} kB\nSwapTotal: 0 kB\nSwapFree: 0 kB\n")?
+    put("/proc/vmstat", "pswpin 0\npswpout 0\noom_kill ${c.oom_kills}\n")?
+    put("/proc/diskstats", " 254 0 vda 0 0 0 0 0 0 ${c.written_sectors} 0 0 0 0\n")?
+    put("/proc/net/dev", "  eth0: ${c.received} 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n")?
+}
+
+priv fn press(stalled_us: u64) needs { std.sys.Fs } fails { std.sys.IoError } {
+    for resource in ["cpu", "memory", "io"] {
+        put("/proc/pressure/$resource", "some avg10=0.00 total=$stalled_us\nfull avg10=0.00 total=0\n")?
+    }
+}
+
+/// Lets five quiet seconds pass and takes the next sample.
+priv fn tick(mut a: Agent) -> bool
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Clock.TestControl, std.sys.Process, Disks }
+    fails { std.sys.IoError }
+{
+    std.sys.Clock.Test.advance(std.time.Duration { ns: 5 * SECONDS })
+    a.sample()?
+}
+
+test "a window averages twelve samples and keeps the worst one visible" {
+    provide { std.sys.MemFs, std.sys.Clock.Test, std.sys.Process.Test, Disks.Fake } {
+        boot()?
+        let a = Agent.start()?
+
+        // One busy, stalled sample that killed a process, then eleven idle ones.
+        count(Counters { busy: 450, idle: 50, available_kb: 100, oom_kills: 1, written_sectors: 10240, received: 500000 })?
+        press(1000000)?
+        assert !tick(mut a)?
+        for i in 1..12 {
+            count(Counters { busy: 450, idle: 50 + i * 500, available_kb: 2000, oom_kills: 1, written_sectors: 10240, received: 500000 })?
+            assert tick(mut a)? == (i == 11)
+        }
+
+        assert a.backlog.len() == 1
+        let w = a.backlog[0]
+        assert w.samples == 12 && w.duration == 60000 && w.seq == 1
+        assert w.cpu.busy == Level { avg: 750, max: 9000 }
+        assert w.cpu.load == 42
+        assert w.memory.available_min == 100 * 1024
+        assert w.memory.oom_kills == 1
+        let .Some(pressure) = w.pressure else { fail std.Malformed { at: 0 } }
+        assert pressure.memory == Level { avg: 166, max: 2000 }
+        let .Some(disk) = w.disk else { fail std.Malformed { at: 0 } }
+        assert disk.written == Flow { bytes: 5242880, peak: 1048576 }
+        let .Some(network) = w.network else { fail std.Malformed { at: 0 } }
+        assert network.received == Flow { bytes: 500000, peak: 100000 }
+    }
+}
+
+test "what the kernel doesn't tell is left out, not reported as zero" {
+    provide { std.sys.MemFs, std.sys.Clock.Test, std.sys.Process.Test, Disks.Fake } {
+        boot()?
+        std.sys.Fs.remove_tree("/proc/pressure")?
+        let a = Agent.start()?
+        let _ = tick(mut a)?
+        a.close_window()?
+
+        let report = a.report()
+        assert !report.contains("\"pressure\"")
+        assert !report.contains("\"rebootRequired\"")
+        assert !report.contains("\"inodes\"")
+        assert !report.contains("\"containers\"")
+        assert report.contains("\"filesystems\":[{\"path\":\"/\",\"total\":40000,\"available\":10000}]")
+        assert report.contains("\"oomKills\":0")
+    }
+}
+
+test "Debian says when an update waits for a reboot" {
+    provide { std.sys.MemFs, std.sys.Clock.Test, std.sys.Process.Test, Disks.Fake } {
+        boot()?
+        put("/etc/debian_version", "13.2\n")?
+        assert Machine.inspect()?.reboot_required == .Some(false)
+        put("/run/reboot-required", "")?
+        assert Machine.inspect()?.reboot_required == .Some(true)
+    }
+}
+
+test "a counter that starts over is no spike" {
+    provide { std.sys.MemFs, std.sys.Clock.Test, std.sys.Process.Test, Disks.Fake } {
+        boot()?
+        count(Counters { received: 9000000 })?
+        let a = Agent.start()?
+        count(Counters { received: 100 })?
+        let _ = tick(mut a)?
+        a.close_window()?
+        let .Some(network) = a.backlog[0].network else { fail std.Malformed { at: 0 } }
+        assert network.received == Flow { bytes: 0, peak: 0 }
+    }
+}
+
+test "windows wait for a server that is away, up to an hour of them" {
+    provide { std.sys.MemFs, std.sys.Clock.Test, std.sys.Process.Test, Disks.Fake } {
+        boot()?
+        let a = Agent.start()?
+        for _ in 0..BACKLOG + 5 {
+            let _ = tick(mut a)?
+            a.close_window()?
+            a.settle(.Failed { why: "connection refused" })
+        }
+        assert a.backlog.len() == BACKLOG
+        assert a.backlog[0].seq == 6
+        assert a.backlog[BACKLOG - 1].seq == BACKLOG + 5
+
+        // They catch up ten at a time, the oldest first.
+        a.settle(.Accepted)
+        assert a.backlog.len() == BACKLOG - 10
+        assert a.backlog[0].seq == 16
+    }
+}
+
+test "a report the server refuses does not hold up the next ones" {
+    provide { std.sys.MemFs, std.sys.Clock.Test, std.sys.Process.Test, Disks.Fake } {
+        boot()?
+        let a = Agent.start()?
+        let _ = tick(mut a)?
+        a.close_window()?
+        a.settle(.Refused { status: 422 })
+        assert a.backlog.is_empty()
+    }
+}

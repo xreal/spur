@@ -24,4 +24,6 @@ var All = []db.Migration{
 	{Name: "2026_12_14_000004_create_share_links_table", Run: createShareLinksTable},
 	{Name: "2026_12_15_000000_create_datasets_tables", Run: createDatasetsTables},
 	{Name: "2026_12_15_000001_add_can_import_to_api_keys_table", Run: addCanImportToAPIKeysTable},
+	{Name: "2026_12_28_000000_create_servers_tables", Run: createServersTables},
+	{Name: "2026_12_28_000001_create_heartbeats_table", Run: createHeartbeatsTable},
 }

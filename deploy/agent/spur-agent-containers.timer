@@ -1,0 +1,10 @@
+[Unit]
+Description=Container names for the Spur server agent, every minute
+
+[Timer]
+OnActiveSec=0
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

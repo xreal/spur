@@ -27,6 +27,7 @@ import (
 	"app/handlers/eventunits"
 	"app/handlers/favicons"
 	"app/handlers/health"
+	"app/handlers/heartbeats"
 	"app/handlers/home"
 	"app/handlers/invitationacceptances"
 	"app/handlers/invitationresends"
@@ -42,6 +43,7 @@ import (
 	"app/handlers/products"
 	"app/handlers/sales"
 	"app/handlers/savedviews"
+	"app/handlers/servers"
 	"app/handlers/sessions"
 	"app/handlers/settings"
 	"app/handlers/setup"
@@ -142,6 +144,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Get("/pages", content.Index)
 			route.Get("/audience", audience.Index)
 			route.Get("/health", health.Index)
+			route.Get("/servers", servers.Index)
 			route.Get("/alerts", alerts.Index)
 			route.Post("/alerts/{alert}/silence", silences.Store).Where("alert", routing.Number)
 			route.Delete("/alerts/{alert}/silence", silences.Destroy).Where("alert", routing.Number)
@@ -158,6 +161,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Get("/sharing", sharelinks.Index)
 				route.Post("/share-links", sharelinks.Store)
 				route.Delete("/share-links/{link}", sharelinks.Destroy).Where("link", routing.Number)
+				route.Post("/servers", servers.Store)
+				route.Delete("/servers/{server}", servers.Destroy).Where("server", routing.Number)
 				route.Post("/alert-channels", alertchannels.Store)
 				route.Put("/alert-channels/{channel}", alertchannels.Update).Where("channel", routing.Number)
 				route.Delete("/alert-channels/{channel}", alertchannels.Destroy).Where("channel", routing.Number)
@@ -168,6 +173,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Delete("/monitors/{monitor}", monitors.Destroy).Where("monitor", routing.Number)
 			route.Post("/monitors/{monitor}/pause", pausedmonitors.Store).Where("monitor", routing.Number)
 			route.Delete("/monitors/{monitor}/pause", pausedmonitors.Destroy).Where("monitor", routing.Number)
+			route.Post("/heartbeats", heartbeats.Store)
+			route.Put("/heartbeats/{heartbeat}", heartbeats.Update).Where("heartbeat", routing.Number)
+			route.Delete("/heartbeats/{heartbeat}", heartbeats.Destroy).Where("heartbeat", routing.Number)
 			route.Get("/settings", settings.Show)
 			route.Get("/connect", connection.Show)
 			route.Get("/team", members.Index)

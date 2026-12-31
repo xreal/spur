@@ -1,0 +1,26 @@
+namespace agent
+
+priv fn to(url: str) -> Destination { Destination { url: url.clone(), token: "spur_secret" } }
+
+test "the token leaves this machine only encrypted" {
+    assert to("https://stats.shop.test/agent/v1/windows").is_safe()
+    assert to("http://127.0.0.1:8000/agent/v1/windows").is_safe()
+    assert to("http://localhost/agent/v1/windows").is_safe()
+    assert to("http://[::1]:8000/agent/v1/windows").is_safe()
+
+    assert !to("http://stats.shop.test/agent/v1/windows").is_safe()
+    assert !to("http://127.0.0.1.evil.test/agent/v1/windows").is_safe()
+    assert !to("http://127.0.0.1:80@evil.test/agent/v1/windows").is_safe()
+    assert !to("ftp://127.0.0.1/").is_safe()
+}
+
+test "curl reads the report back as it was written" {
+    let request = to("https://stats.shop.test").request("{\"path\":\"/mnt/a\\\\b\"}")
+    assert request.contains("url = \"https://stats.shop.test\"\n")
+    assert request.contains("header = \"Authorization: Bearer spur_secret\"\n")
+    assert request.contains("data-raw = \"{\\\"path\\\":\\\"/mnt/a\\\\\\\\b\\\"}\"\n")
+}
+
+test "no other user can read the token from the process list" {
+    for argument in curl_command().args { assert !argument.contains("spur_") }
+}
