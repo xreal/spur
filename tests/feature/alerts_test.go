@@ -40,6 +40,7 @@ func alerting(t *testing.T) alertScene {
 	client.TravelTo(monday9)
 	fake := &fakeAnalytics{}
 	services.From(client.Context()).Analytics = fake
+	services.From(client.Context()).StartedAt = monday9.Add(-time.Hour)
 	admin, _ := memberOfSecondSite(t, client)
 	scene := alertScene{Client: client, admin: admin, t: t, analytics: fake, sent: notificationtest.New(client)}
 	scene.channel(models.EmailChannel, "ops@mine.test", true)

@@ -116,6 +116,7 @@ $ spur status
 | `spur backup` / `spur restore [name]` | Settings, accounts and analytics in one backup, and back to any of them |
 | `spur logs [service]` | Follows `app`, `ingest`, `worker`, `scheduler`, `clickhouse`, `caddy` or `migrate` |
 | `spur setup-code` | Shows the first account's setup address and code again |
+| `spur agent [--remove]` | Installs or updates the [server agent](#watch-your-servers) on this server |
 | `spur console <command>` | Runs an app command, such as `user:password you@shop.com` |
 
 Everything lives in `/opt/spur`. All services run from one image (`ghcr.io/xreal/spur`), so the app and the collector are always the same version. Email is optional: set `MAIL_*` in `/opt/spur/.env` (SMTP, Resend, SES or Cloudflare) and run `spur restart`.
@@ -143,6 +144,44 @@ spur('consent', 'granted') // or 'denied'; Cookiebot and Shopify Customer Privac
 ```
 
 Revenue comes from signed webhooks. **OrbCart** is supported today (RFC 9421 signatures verified against your shop's JWKS), and the storefront of **OrbCommerce** speaks Spur out of the box. The full tracker reference is in [tracker/README.md](tracker/README.md).
+
+### Watch your servers
+
+A small agent tells Spur how the servers behind your shop are doing: CPU, load and steal, memory, swap and OOM kills, pressure stalls, disk and network traffic, the space left on every filesystem, what each Docker container uses, and systemd services that failed. It measures every 5 seconds and reports once a minute. It is one static binary without root rights, and it never reads process lists, command lines or user names.
+
+On the server Spur itself runs on:
+
+```shell
+sudo spur agent
+```
+
+On any other Linux server with systemd and `curl`, add it under *Servers & jobs* (or with `spur console server:add web-1`) to get its token, then:
+
+```shell
+curl -fsSL https://github.com/xreal/spur/releases/latest/download/spur-agent-$(uname -m).tar.gz | tar -xz
+sudo ./spur-agent/install.sh https://insights.myshop.com
+```
+
+*Servers & jobs* shows how each server does now, its last 24 hours to 30 days, its containers, and when its disks will be full. Alerts tell you when a server goes silent, runs out of disk or memory, stalls, has a failed service or a container that keeps restarting, or sends far more data than it ever does at that time of day. That last one sees volume only: a new backup looks the same as a leak.
+
+<details>
+<summary><b>Container names and root</b></summary>
+
+<br>
+
+Only Docker knows what its containers are called and how often they restarted, and access to its socket is as good as root. So the agent never gets it. Where Docker runs, the installer adds a second systemd unit, `spur-agent-containers`, which as root asks Docker that one question once a minute, without network access, and leaves the answer in `/run/spur-agent/containers` for the agent to read. Install with `--no-container-names` to go without: containers then appear by their short IDs, and restarts stay unknown. Per-container figures need cgroup v2, the default since Debian 11 and Ubuntu 22.04.
+
+</details>
+
+### Watch cron jobs, queues and backups
+
+Add a job under *Servers & jobs* and have it call its address when it is done. When the call stays away, you get an alert. This needs no agent:
+
+```shell
+0 3 * * *  /opt/backup.sh && curl -fsS -m 10 --retry 5 -o /dev/null https://insights.myshop.com/ping/TOKEN
+```
+
+`?value=42` sends a number along, such as the length of a queue, and alerts when it leaves the limits you set. `/start` before the work shows how long it took, and `/fail` reports a failure at once. Whoever knows an address can call it, so treat it like a password.
 
 ## How it works
 
@@ -217,6 +256,7 @@ With `APP_LANDING=true` (the default in `.env.example`) `/` shows the landing pa
 ```shell
 go test ./... && go vet ./...                          # contract, collector, write-ahead log, feature tests
 go test -run '^$' -bench . -benchmem ./ingest ./pkg/events
+docker build --target agent .                          # server agent: its tests, then the binary
 npm run check && npm run types:check                   # format, lint and types
 cd tracker && npm run build && npm run size && npm test # tracker under its 5 KB budget
 ```
@@ -238,6 +278,7 @@ Amp orbs run [`.agents/setup`](.agents/setup) before taking a reusable snapshot.
 | `main.go`, `bootstrap/`, `routes/`, `handlers/`, `analytics/` | The Laravel Go app and its ClickHouse reads |
 | `resources/js/` | Inertia + React + TypeScript screens and charts |
 | `tracker/` | `spur.js`, the zero-dependency browser script |
+| `agent/`, `servers/` | The server agent, written in [Blood](https://blood-lang.org), and what Spur accepts from it |
 | `webhooks/` | Signed order and refund events from shop systems |
 | `deploy/` | Installer, `spur` command, Compose file and Caddyfile |
 | `site/` | The Cloudflare Worker behind spur.ws: landing page, demo and installer address |
@@ -246,7 +287,7 @@ Amp orbs run [`.agents/setup`](.agents/setup) before taking a reusable snapshot.
 
 ## Releases
 
-A tag `vX.Y.Z` runs every check, builds the image for x86-64 and ARM64, pushes it to `ghcr.io/xreal/spur` and publishes a GitHub release with the installer attached. Servers move to it with `spur update`.
+A tag `vX.Y.Z` runs every check, builds the image for x86-64 and ARM64, pushes it to `ghcr.io/xreal/spur` and publishes a GitHub release with the installer and the server agent attached. Servers move to it with `spur update`.
 
 ## Security
 

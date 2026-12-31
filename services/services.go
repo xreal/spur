@@ -20,6 +20,7 @@ import (
 	"app/pkg/brand"
 	"app/pkg/events"
 	"app/publicnet"
+	"app/servers"
 	"app/uptime"
 	"app/webhooks/orbcart"
 )
@@ -66,6 +67,9 @@ type Analytics interface {
 	RecordLedger(ctx context.Context, token string, entries []events.OrderLedgerEntry) error
 	RecordDatasetDeltas(ctx context.Context, token string, deltas []datasets.Delta) error
 	RecordUptimeChecks(ctx context.Context, token string, checks []analytics.UptimeCheck) error
+	RecordServerReadings(ctx context.Context, token string, readings []servers.Reading) error
+	ServerUsage(ctx context.Context, siteID, serverID uint32, span analytics.ServerSpan, now time.Time) (analytics.ServerUsage, error)
+	Outbound(ctx context.Context, siteID uint32, now time.Time) ([]analytics.Outbound, error)
 	Close() error
 }
 
@@ -75,6 +79,10 @@ type Services struct {
 	OrbCart   *orbcart.Keyring
 	Uptime    *uptime.Prober
 	Webhooks  *httpclient.Client
+
+	// StartedAt is when this process began. What stayed silent before then
+	// may have been talking to a Spur that was down.
+	StartedAt time.Time
 
 	// IngestURL is where shops' browsers reach the ingest, the origin of
 	// the tracker snippet.
@@ -115,6 +123,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		OrbCart:     orbcart.NewKeyring(jwksClient(privateJWKS)),
 		Uptime:      uptime.NewProber(uptime.Options{ConfirmAfter: confirmAfter}),
 		Webhooks:    webhooks(),
+		StartedAt:   time.Now(),
 		IngestURL:   ingestURL(env),
 		SetupCode:   env.String("SETUP_CODE"),
 		Landing:     env.Bool("APP_LANDING"),

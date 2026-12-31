@@ -87,6 +87,15 @@ func Options() laravel.Options {
 			When:          func(host laravel.Host) bool { return host.IsServer() },
 			Run:           actions.FlushDatasets,
 			RunOnShutdown: true,
+		}, {
+			// Agents report once a minute, so flushing more often would only
+			// make smaller parts in ClickHouse.
+			Name:          "flush-server-readings",
+			Every:         time.Minute,
+			Jitter:        5 * time.Second,
+			When:          func(host laravel.Host) bool { return host.IsServer() },
+			Run:           actions.FlushServerReadings,
+			RunOnShutdown: true,
 		}},
 	}
 }

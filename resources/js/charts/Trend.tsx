@@ -24,6 +24,7 @@ export default function Trend({
     compare,
     height = 220,
     formatDate = formatDay,
+    inset = 16,
 }: {
     days: TrendDay[];
     label: string;
@@ -32,6 +33,8 @@ export default function Trend({
     compare: boolean;
     height?: number;
     formatDate?: (day: Date) => string;
+    /** Room before the first point; the label of its date is centred on it and needs half its width. */
+    inset?: number;
 }) {
     const definition = useMemo(() => {
         const show = (value: number | null) => (value === null ? '–' : format(value));
@@ -61,7 +64,7 @@ export default function Trend({
             );
         return defineChart({
             marks: [...marks, crosshair({ x: { stroke: 'var(--muted)', strokeOpacity: 0.5 }, y: false })],
-            margin: { top: 8, left: 16 },
+            margin: { top: 8, left: inset },
             scales: {
                 x: {
                     scale: scalePoint<string>,
@@ -115,6 +118,6 @@ export default function Trend({
                 },
             },
         });
-    }, [days, format, axis, compare, formatDate]);
+    }, [days, format, axis, compare, formatDate, inset]);
     return <SpurChart definition={definition} label={label} height={height} />;
 }

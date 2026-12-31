@@ -1,0 +1,211 @@
+/// Watches the server it runs on and reports once a minute.
+namespace agent
+
+const EVERY: u64 = 5_000_000_000
+const SAMPLES_PER_WINDOW: u64 = 12
+
+/// Windows that leave together. curl before 8.2, which Debian 12 has, takes
+/// no line above 100 KB, and a report is one.
+const REPORTED: u64 = 10
+
+/// `epoch` names this run of the agent; `last` is the sample the next one
+/// is measured against.
+pub struct Agent {
+    epoch: str,
+    seq: u64,
+    page: u64,
+    machine: Machine,
+    last: Sample,
+    tally: Tally,
+    containers: Option<Vec<Container>>,
+    backlog: Vec<Window>,
+    text: std.bytes.Bytes,
+}
+
+pub fn Agent.start() -> Agent
+    needs { std.sys.Fs, std.sys.Clock, Disks }
+    fails { std.sys.IoError, std.Malformed }
+{
+    let text = std.bytes.Bytes.with_capacity(16384)
+    let machine = Machine.inspect()?
+    let last = Sample.take(machine, mut text)?
+    Agent {
+        epoch: std.sys.Fs.read_text("/proc/sys/kernel/random/uuid")?.trim(),
+        seq: 0,
+        page: Disks.page_size(),
+        machine: move machine,
+        last,
+        tally: Tally.new(last.at),
+        containers: Container.all(mut text),
+        backlog: [],
+        text: move text,
+    }
+}
+
+/// Takes one sample, and says whether it completed a window.
+pub fn Agent.sample(mut a: Agent) -> bool
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Process, Disks }
+    fails { std.sys.IoError }
+{
+    let now = Sample.take(a.machine, mut a.text)?
+    a.tally.add(a.last, now)
+    a.last = now
+    if a.tally.samples < SAMPLES_PER_WINDOW { return false }
+    a.close_window()?
+    true
+}
+
+/// Puts what was counted so far on the backlog and starts the next window.
+pub fn Agent.close_window(mut a: Agent)
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Process, Disks }
+    fails { std.sys.IoError }
+{
+    let machine = Machine.inspect()?
+    let same = machine.same_devices(a.machine)
+    a.seq += 1
+    if a.backlog.len() == BACKLOG { let _ = try a.backlog.remove(0) }
+    let window = a.tally.window(a.seq, a.last, machine, a.page)
+    window.containers = a.container_use(window.duration)
+    window.failed_services = failed_services()
+    a.backlog.push(move window)
+    a.machine = move machine
+    if !same { a.last = Sample.take(a.machine, mut a.text)? }
+    a.tally = Tally.new(a.last.at)
+}
+
+/// What each container used in a window of `duration` milliseconds.
+priv fn Agent.container_use(mut a: Agent, duration: u64) -> Option<Vec<ContainerUse>> needs { std.sys.Fs } {
+    let before = std.mem.replace(mut a.containers, Container.all(mut a.text))
+    let .Some(running) = a.containers else { return .None }
+    let cpu_us = duration * 1000 * a.last.cores
+    let earlier = before ?? []
+    // Where Docker's names are known, a container started since the helper last
+    // asked waits for its own, rather than leave a stray ID in the list with
+    // every deployment.
+    let named = running.any { c => c.named }
+    .Some([container.used(earlier, cpu_us) for container in running if container.named || !named])
+}
+
+/// The oldest windows first: what a long outage held back catches up in
+/// several reports.
+pub fn Agent.report(a: Agent) -> str needs { std.sys.Clock } {
+    std.json.encode(Report {
+        v: 1,
+        agent: VERSION,
+        epoch: a.epoch.clone(),
+        now: std.sys.Clock.now() / NS_PER_MS,
+        clock: std.sys.Clock.wall().ns / NS_PER_MS.to_i64(),
+        windows: [window.clone() for window in a.backlog[..a.reported()]],
+    })
+}
+
+priv fn Agent.reported(a: Agent) -> u64 { std.num.min(a.backlog.len(), REPORTED) }
+
+/// Keeps what the server may still accept later; a report it refuses would
+/// only hold up the ones after it.
+pub fn Agent.settle(mut a: Agent, answer: Answer) {
+    match answer {
+        .Accepted | .Refused { .. } => {
+            for _ in 0..a.reported() { let _ = try a.backlog.remove(0) }
+        },
+        .Failed { .. } => {},
+    }
+}
+
+/// Sends the backlog until it is empty or the server fails to take it.
+priv fn Agent.deliver(mut a: Agent, destination: Destination) -> Answer needs { std.sys.Clock, std.sys.Process } {
+    let answer: Answer = .Accepted
+    while !a.backlog.is_empty() {
+        answer = destination.post(a.report())
+        a.settle(answer)
+        if answer is .Failed { .. } { break }
+    }
+    answer
+}
+
+/// Samples on a steady beat for as long as the process lives. A beat missed,
+/// say by a paused virtual machine, is skipped rather than caught up on.
+priv fn watch(move a: Agent, destination: Destination)
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Stdio, Disks }
+    fails { std.sys.IoError }
+{
+    let said: Answer = .Accepted
+    let next = std.sys.Clock.now() + EVERY
+    while true {
+        let now = std.sys.Clock.now()
+        if now < next { std.sys.Clock.sleep(std.time.Duration { ns: (next - now).to_i64() }) }
+        next = std.num.max(next + EVERY, std.sys.Clock.now())
+        if a.sample()? {
+            let answer = a.deliver(destination)
+            if answer != said { say(answer) }
+            said = move answer
+        }
+    }
+}
+
+/// Only a change is worth a line in the journal.
+priv fn say(answer: Answer) needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln(match answer {
+        .Accepted => "$NAME: reports are arriving",
+        .Refused { status } => "$NAME: the server refused a report with status $status; it was dropped",
+        .Failed { why } => "$NAME: could not deliver, will keep trying: $why",
+    })
+}
+
+/// Prints one five-second report instead of sending any, to see what would
+/// leave the server.
+priv fn preview(move a: Agent)
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Stdio, Disks }
+    fails { std.sys.IoError, std.json.Bad }
+{
+    std.sys.Clock.sleep(std.time.Duration { ns: EVERY.to_i64() })
+    let _ = a.sample()?
+    a.close_window()?
+    std.sys.Stdio.write_out(std.json.format_pretty(a.report())?)?
+    std.sys.Stdio.write_out("\n")?
+}
+
+priv fn destination() -> Option<Destination> needs { std.sys.Env } {
+    let url = std.sys.Env.var(URL_VARIABLE) ?? ""
+    let token = std.sys.Env.var(TOKEN_VARIABLE) ?? ""
+    if url.is_empty() || token.is_empty() { return .None }
+    .Some(Destination { url: "$url$PATH", token: move token })
+}
+
+const PATH: str = "/agent/v1/windows"
+
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Stdio, std.sys.Process } {
+    let command = std.text.join(std.os.args(), " ")
+    try {
+        provide { DiskSys, Disks.Live } {
+            match command {
+                "" => serve()?,
+                "--preview" => preview(Agent.start()?)?,
+                "--version" => std.sys.Stdio.write_out("$NAME $VERSION\n")?,
+                _ => fail Misused { why: USAGE },
+            }
+        }
+        0
+    } catch {
+        Misused { why } => complain(why, 2),
+        std.sys.IoError { kind, path } => complain("$path: $kind", 1),
+        std.Malformed { .. } | std.json.Bad { .. } => complain("the kernel answered with something unreadable", 1),
+    }
+}
+
+/// Started in a way that can't work.
+struct Misused { why: str }
+
+priv fn serve()
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Process, std.sys.Stdio, Disks }
+    fails { Misused, std.sys.IoError, std.Malformed }
+{
+    let .Some(to) = destination() else { fail Misused { why: USAGE } }
+    if !to.is_safe() { fail Misused { why: "$URL_VARIABLE must start with https://, or name this machine" } }
+    watch(Agent.start()?, to)?
+}
+
+priv fn complain(why: str, status: u8) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("$NAME: $why")
+    status
+}

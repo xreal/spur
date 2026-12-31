@@ -10,6 +10,7 @@ import {
     LayoutGrid,
     Plug,
     Receipt,
+    Server,
     Settings,
     Share2,
     Signpost,
@@ -62,6 +63,7 @@ export const navigation: Group[] = [
         label: 'Operations',
         screens: [
             { label: 'Health', component: 'Health', path: 'health', icon: HeartPulse },
+            { label: 'Servers & jobs', component: 'Servers', path: 'servers', icon: Server },
             { label: 'Alerts', component: 'Alerts', path: 'alerts', icon: Bell },
         ],
     },

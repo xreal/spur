@@ -30,6 +30,7 @@ type fakeAnalytics struct {
 	gap     analytics.OrderGap
 	shift   analytics.ConversionShift
 	arrival *analytics.Arrival
+	traffic []analytics.Outbound
 	failing error
 
 	mu      sync.Mutex
@@ -219,4 +220,14 @@ func (f *fakeAnalytics) RecordDatasetDeltas(_ context.Context, _ string, deltas 
 func (f *fakeAnalytics) CostCoverage(_ context.Context, siteID uint32, period analytics.Period, _ int) (analytics.CostCoverage, error) {
 	f.sites, f.periods = append(f.sites, siteID), append(f.periods, period)
 	return analytics.CostCoverage{Period: period, Units: int64(siteID), Uncosted: []analytics.UncostedSKU{}}, nil
+}
+
+func (f *fakeAnalytics) ServerUsage(_ context.Context, siteID, serverID uint32, span analytics.ServerSpan, _ time.Time) (analytics.ServerUsage, error) {
+	f.sites = append(f.sites, siteID)
+	return analytics.ServerUsage{ServerID: serverID, Span: span}, nil
+}
+
+func (f *fakeAnalytics) Outbound(_ context.Context, siteID uint32, _ time.Time) ([]analytics.Outbound, error) {
+	f.sites = append(f.sites, siteID)
+	return f.traffic, nil
 }

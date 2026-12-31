@@ -1,0 +1,80 @@
+/// Hands reports to the server that keeps them, through the system's curl.
+namespace agent
+
+/// Shorter than the time between two samples, so a server that doesn't
+/// answer never costs one.
+const PATIENCE_SECONDS: u64 = 4
+
+/// An hour of windows; a longer outage loses the oldest first.
+pub const BACKLOG: u64 = 60
+
+pub struct Destination { url: str, token: str }
+
+/// What became of a report. `Refused` won't change by asking again.
+@derive(Eq, Show)
+pub enum Answer {
+    Accepted,
+    Refused { status: u64 },
+    Failed { why: str },
+}
+
+/// Plain HTTP would show the token to everyone on the way, so it goes no
+/// further than this machine.
+pub fn Destination.is_safe(d: Destination) -> bool {
+    if d.url.starts_with("https://") { return true }
+    for local in ["http://127.0.0.1", "http://localhost", "http://[::1]"] {
+        if d.url.starts_with(local) && ends_host(d.url[local.len()..]) { return true }
+    }
+    false
+}
+
+priv fn ends_host(rest: str) -> bool {
+    rest.is_empty() || rest.starts_with(":") && !rest.contains("@") || rest.starts_with("/")
+}
+
+pub fn Destination.post(d: Destination, body: str) -> Answer needs { std.sys.Process } {
+    try {
+        let curl = std.sys.spawn_stdin(curl_command())?
+        // A curl that quit early breaks the pipe; what it printed says why.
+        let _ = try std.sys.PipeChild.write_all(mut curl, d.request(body))
+        answer(std.sys.PipeChild.close(move curl)?)
+    } catch {
+        std.sys.IoError { kind, .. } => .Failed { why: "curl could not run: $kind" },
+    }
+}
+
+/// The URL, the token and the report reach curl on its standard input: its
+/// arguments are there for every user of the machine to read.
+priv fn curl_command() -> std.sys.Command {
+    let curl = std.sys.command("curl")
+    curl.args = [
+        "--disable", "--config", "-", "--silent", "--show-error",
+        "--max-time", "$PATIENCE_SECONDS", "--output", "/dev/null", "--write-out", "%{http_code}",
+    ]
+    curl
+}
+
+pub fn Destination.request(d: Destination, body: str) -> str {
+    let config = ""
+    set(mut config, "url", d.url)
+    set(mut config, "user-agent", "$NAME/$VERSION")
+    set(mut config, "header", "Authorization: Bearer ${d.token}")
+    set(mut config, "header", "Content-Type: application/json")
+    set(mut config, "data-raw", body)
+    config
+}
+
+priv fn set(mut config: str, option: str, value: str) {
+    config.push(option)
+    config.push(" = \"")
+    config.push(value.replace("\\", "\\\\").replace("\"", "\\\""))
+    config.push("\"\n")
+}
+
+priv fn answer(output: std.sys.Output) -> Answer {
+    let status = std.num.parse_u64(output.stdout.trim()) ?? 0
+    if status >= 200 && status < 300 { return .Accepted }
+    if status == 400 || status == 413 || status == 422 { return .Refused { status } }
+    if status > 0 { return .Failed { why: "the server answered $status" } }
+    .Failed { why: output.stderr.trim() }
+}

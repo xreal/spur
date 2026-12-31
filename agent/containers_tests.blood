@@ -1,0 +1,88 @@
+namespace agent
+
+const WEB: str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+const DB: str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+priv fn run(id: str, cpu_us: u64, memory: u64, limit: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let group = "/sys/fs/cgroup/system.slice/docker-$id.scope"
+    put("$group/cpu.stat", "usage_usec $cpu_us\nuser_usec 0\n")?
+    put("$group/memory.current", "$memory\n")?
+    put("$group/memory.stat", "anon 1\ninactive_file 1000\n")?
+    put("$group/memory.max", "$limit\n")?
+    put("$group/memory.events", "low 0\noom 0\noom_kill 0\n")?
+}
+
+test "a container's use is its own since the last window" {
+    provide { std.sys.MemFs, std.sys.Clock.Test, std.sys.Process.Test, Disks.Fake } {
+        boot()?
+        put("/sys/fs/cgroup/cgroup.controllers", "cpu memory\n")?
+        put("/sys/fs/cgroup/system.slice/ssh.service/cpu.stat", "usage_usec 9\n")?
+        run(WEB, 1000000, 51000, "max")?
+        put("/run/spur-agent/containers", "$WEB 2 running shop-web-1\n")?
+        let a = Agent.start()?
+
+        // Five seconds of the one core later: a quarter of it went to web,
+        // which was restarted once, and db is new and can't stay up.
+        run(WEB, 2250000, 61000, "200000")?
+        put("/run/spur-agent/containers", "$WEB 3 running shop-web-1\n$DB 4 restarting shop-db-1\n")?
+        let _ = tick(mut a)?
+        a.close_window()?
+
+        let .Some(containers) = a.backlog[0].containers else { fail std.Malformed { at: 0 } }
+        assert containers.len() == 2
+        assert containers[0].name == "shop-web-1" && containers[0].cpu == 2500
+        assert containers[0].memory == 60000 && containers[0].limit == .Some(200000)
+        assert containers[0].restarts == 1
+        assert containers[1].name == "shop-db-1" && containers[1].restarts == 4
+    }
+}
+
+test "a container waits for its name, and its past restarts are no news" {
+    provide { std.sys.MemFs, std.sys.Clock.Test, std.sys.Process.Test, Disks.Fake } {
+        boot()?
+        put("/sys/fs/cgroup/cgroup.controllers", "cpu memory\n")?
+        run(WEB, 1000000, 51000, "max")?
+        let a = Agent.start()?
+
+        // The helper first answers now: web restarted 57 times over the year,
+        // and db started after it asked.
+        put("/run/spur-agent/containers", "$WEB 57 running shop-web-1\n")?
+        run(DB, 0, 90000, "max")?
+        let _ = tick(mut a)?
+        a.close_window()?
+
+        let .Some(containers) = a.backlog[0].containers else { fail std.Malformed { at: 0 } }
+        assert containers.len() == 1
+        assert containers[0].name == "shop-web-1" && containers[0].restarts == 0
+    }
+}
+
+test "without the helper a container goes by its short ID" {
+    provide { std.sys.MemFs, std.sys.Clock.Test } {
+        put("/sys/fs/cgroup/cgroup.controllers", "cpu memory\n")?
+        put("/sys/fs/cgroup/docker/$WEB/memory.current", "5000\n")?
+        let text = std.bytes.Bytes.new()
+        let .Some(containers) = Container.all(mut text) else { fail std.Malformed { at: 0 } }
+        assert containers.len() == 1
+        assert containers[0].name == "aaaaaaaaaaaa" && containers[0].memory == 5000
+        assert containers[0].limit is .None
+    }
+}
+
+test "only Docker's groups are containers" {
+    assert container_id("docker-$WEB.scope") == .Some(WEB.clone())
+    assert container_id(WEB) == .Some(WEB.clone())
+    assert container_id("docker.service") is .None
+    assert container_id("buildkit") is .None
+}
+
+test "a failed service is told by its name, never by who was connected" {
+    let listing = "nginx.service loaded failed failed A web server\nphp8.3-fpm.service loaded failed failed PHP\nssh@1-10.0.0.1:22-203.0.113.9:51234.service loaded failed failed SSH\n"
+    assert units_in(listing) == ["nginx.service", "php8.3-fpm.service", "ssh@"]
+    assert units_in("").is_empty()
+}
+
+test "a server without systemd says nothing about its services" {
+    let refused = std.sys.Output { status: .Code { code: 1 }, stdout: "", stderr: "System has not been booted with systemd" }
+    assert answered(refused) is .None
+}

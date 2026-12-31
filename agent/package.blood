@@ -1,0 +1,10 @@
+/// Without `.Net` the compiler refuses any socket: reports leave through the
+/// system's curl alone, because Blood's own TLS is unaudited.
+Package {
+    name: "agent"
+    version: "0.1.0"
+    entry: "agent.main"
+    toolchain: "0.0.23"
+    caps: [.Fs, .Clock, .Env, .Stdio, .Process]
+    ffi: Ffi { symbols: ["statvfs", "getpagesize"] }
+}

@@ -485,6 +485,34 @@ cmd_console() {
 	compose exec "${tty[@]}" app spur "$@"
 }
 
+# cmd_agent has Spur watch the server it runs on. The files come out of the
+# running release, so after an update the same command updates the agent.
+cmd_agent() {
+	require_install
+	[[ $EUID == 0 ]] || die "The agent becomes a system service. Try: sudo spur agent"
+	if [[ ${1:-} == --remove ]]; then
+		[[ -x $SPUR_DIR/agent/install.sh ]] || die "The agent isn't installed here."
+		"$SPUR_DIR/agent/install.sh" --remove
+		return
+	fi
+
+	local id
+	id=$(docker create "$(image)")
+	rm -rf "$SPUR_DIR/agent"
+	docker cp -q "$id:/deploy/agent" "$SPUR_DIR/agent" 2>/dev/null || true
+	docker rm "$id" >/dev/null
+	[[ -d $SPUR_DIR/agent ]] || die "Spur $(env_get SPUR_VERSION) has no agent yet. Run: spur update"
+
+	if [[ -f /etc/spur-agent.env ]]; then
+		"$SPUR_DIR/agent/install.sh"
+		return
+	fi
+	local token port
+	token=$(compose exec -T app spur server:add "$@" "$(hostname -s)") || die "Spur didn't register this server."
+	port=$(https_port)
+	SPUR_AGENT_TOKEN=$token "$SPUR_DIR/agent/install.sh" "https://$(env_get SPUR_DOMAIN)$([[ $port == 443 ]] || printf ':%s' "$port")"
+}
+
 cmd_doctor() {
 	require_install
 	local domain problems=0
@@ -608,6 +636,7 @@ cmd_help() {
   ${BOLD}Running${RESET}
     start | stop | restart [service]
     setup-code          Show the setup address and code for the first account
+    agent [--remove]    Watch this server, its containers and its services
     console <command>   Run an app command, e.g. spur console user:password you@shop.com
     version
 
@@ -617,7 +646,7 @@ EOF
 COMMAND=${1:-help}
 shift || true
 case $COMMAND in
-status | update | backup | restore | logs | restart | start | stop | doctor | console | version | help) "cmd_$COMMAND" "$@" ;;
+status | update | backup | restore | logs | restart | start | stop | doctor | agent | console | version | help) "cmd_$COMMAND" "$@" ;;
 setup-code) cmd_setup_code "$@" ;;
 -h | --help) cmd_help ;;
 *)

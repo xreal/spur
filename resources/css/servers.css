@@ -1,0 +1,126 @@
+/* Servers & jobs: how the machines behind the shop are doing, and whether its quiet work still gets done. */
+.server {
+    position: relative;
+    display: grid;
+    gap: 10px;
+    padding: 12px var(--inset) 14px;
+}
+.server + .server {
+    border-block-start: 1px solid var(--line);
+}
+.server:not(:only-child)[data-chosen='true'] {
+    box-shadow: inset 2px 0 var(--ts-chart-1);
+}
+.server-name {
+    margin-inline-end: auto;
+    font-weight: var(--font-weight-semibold);
+    text-align: start;
+    overflow-wrap: anywhere;
+}
+/* The whole row chooses the server; its own buttons stay above. */
+button.server-name::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+}
+button.server-name:focus-visible {
+    outline: 2px solid transparent;
+}
+.server:has(button.server-name:focus-visible) {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -4px;
+}
+.server :is(.icon, .actions) {
+    position: relative;
+    z-index: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+    .server:has(button.server-name:hover) {
+        background: var(--hover);
+    }
+}
+.server:has(button.server-name:active) {
+    background: var(--pressed);
+}
+.server-troubles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 16px;
+    font-size: var(--text-xs);
+    font-weight: var(--font-weight-medium);
+}
+
+.server-usage .metrics {
+    --per-row: 5;
+    border-block-start: 1px solid var(--line);
+}
+.metric-peak {
+    color: var(--muted);
+    font-size: var(--text-xs);
+}
+@container (width < 760px) {
+    .server-usage .metrics {
+        --per-row: 2;
+    }
+    .server-usage .metric:first-child {
+        grid-column: 1 / -1;
+    }
+}
+
+/* Disks: a bar for how full each is, on one scale, and when it runs out below. */
+.disks {
+    display: grid;
+    gap: 16px;
+    padding: 14px var(--inset) var(--inset);
+    font-size: var(--text-sm);
+}
+.disks li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px 12px;
+}
+.disks strong {
+    font-weight: var(--font-weight-medium);
+    overflow-wrap: anywhere;
+}
+.disk-used,
+.disk-outlook {
+    color: var(--muted);
+}
+.disk-used .verdict {
+    color: var(--tone, var(--ink));
+    font-weight: var(--font-weight-medium);
+}
+.disk-bar {
+    grid-column: 1 / -1;
+    block-size: 6px;
+    border-radius: 3px;
+    background: var(--track);
+    overflow: clip;
+}
+.disk-bar > span {
+    display: block;
+    block-size: 100%;
+    border-start-end-radius: 3px;
+    border-end-end-radius: 3px;
+    background: var(--tone, var(--ts-chart-1));
+}
+.disk-outlook {
+    grid-column: 1 / -1;
+    font-size: var(--text-xs);
+}
+
+/* The lines to paste into a job, one for each thing it can say. */
+.how-to-call {
+    padding: 10px var(--inset) 12px;
+    border-block-start: 1px solid var(--line);
+    color: var(--secondary);
+    font-size: var(--text-xs);
+}
+.how-to-call dl {
+    display: grid;
+    gap: 4px;
+}
+.how-to-call dd {
+    padding-block-end: 8px;
+}

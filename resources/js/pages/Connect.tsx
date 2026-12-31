@@ -1,8 +1,9 @@
 import { Form, Head, Link, usePoll } from '@inertiajs/react';
 import { ArrowRight } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { adminLayout } from '@/admin/AdminShell';
 import type { AdminProps } from '@/admin/scope';
+import Copyable from '@/components/Copyable';
 import CopyButton from '@/components/CopyButton';
 import Field from '@/components/Field';
 import Notice from '@/components/Notice';
@@ -112,19 +113,6 @@ function Install({
                 </>
             )}
         </Panel>
-    );
-}
-
-// Code to paste somewhere else: shown in full and selectable at once, the copy button beside what it explains.
-function Copyable({ text, label, children }: { text: string; label: string; children: ReactNode }) {
-    return (
-        <div className="copyable">
-            <pre className="code-block">{text}</pre>
-            <div>
-                <p className="panel-note">{children}</p>
-                <CopyButton text={text} label={label} />
-            </div>
-        </div>
     );
 }
 
