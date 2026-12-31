@@ -5,7 +5,7 @@ import PageHeading from '@/components/PageHeading';
 import DemoLayout from '@/layouts/DemoLayout';
 import { number, percent } from '@/lib/format';
 import useMediaQuery from '@/lib/useMediaQuery';
-import Overview from '@/overview/Overview';
+import OverviewScreen from '@/overview/OverviewScreen';
 import { demoProducts, total, type Product } from '@/workspace/catalog';
 import Inspector, { ProductFacts, StockInsights } from '@/workspace/Inspector';
 import Performance from '@/workspace/Performance';
@@ -39,9 +39,9 @@ function DemoView({ children }: { children: ReactNode }) {
     const phone = useMediaQuery('(max-width: 767px)');
     if (report.view === 'overview')
         return (
-            <Overview report={report} phone={phone}>
+            <OverviewScreen report={report} phone={phone}>
                 {children}
-            </Overview>
+            </OverviewScreen>
         );
     return <ProductReport>{children}</ProductReport>;
 }

@@ -47,7 +47,15 @@ const layout = (
 ).map(([id, size]): Placed => ({ id, size, least: size, hidden: false }));
 
 /** The demo's one long screen: the overview first, then a look at what the other screens of a real shop hold. */
-export default function Overview({ report, phone, children }: { report: Report; phone: boolean; children: ReactNode }) {
+export default function OverviewScreen({
+    report,
+    phone,
+    children,
+}: {
+    report: Report;
+    phone: boolean;
+    children: ReactNode;
+}) {
     const { period, shop, comparison, change } = report;
     const today = report.today!;
     const against = useMemo(() => chosenFrom(comparison, period), [comparison, period]);
